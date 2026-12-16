@@ -17,6 +17,8 @@ public class Player : IdentityUser
     public string Days { get; set; } = "";
     public string Times { get; set; } = "";
     public string Restriction { get; set; } = "";
+    public DateTime? BookingUntil { get; set; }
+    public string? BookingReason { get; set; }
     public int Semester { get; set; }
     public int Skill { get; set; } = 2;
     public bool Visible { get; set; } = true;

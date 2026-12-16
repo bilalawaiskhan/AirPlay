@@ -14,7 +14,7 @@ public sealed class CourtTimes : ICourtTimes
         IEnumerable<Booking> bookings, IEnumerable<Closure> closures, IEnumerable<Booking> joined,
         IEnumerable<int> usualHours, Team? team, IEnumerable<Seat> members)
     {
-        if (actor.Until > now || team != null && (team.Archived || team.CaptainId != actor.Id)) yield break;
+        if (actor.Until > now || actor.BookingUntil > now || team != null && (team.Archived || team.CaptainId != actor.Id)) yield break;
         var today = Local(now).Date;
         var active = bookings.Where(b => b.Active()).ToArray();
         var mine = active.Where(b => b.OwnerId == actor.Id).ToArray();

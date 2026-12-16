@@ -30,6 +30,7 @@ else{
 <main>
 @if(message!=""){<div class="alert" role="status">@message <button @onclick='()=>message=""'>Dismiss</button></div>}
 @if(page!="Dashboard"){<div class="page-title"><small>AIR UNIVERSITY / @(admin?"ADMIN":"STUDENT")</small><h1>@(page)</h1></div>}
+@if(me.BookingUntil>Now){<section role="status">@me.BookingMessage() Existing reservations remain visible.</section>}
 @if(page=="Profile"){
 @if(stats!=null){
 <section><h2>My match history</h2>
@@ -338,6 +339,8 @@ var side = name=="Blue"?blue:green;
 }
 <label>Registration correction<input @bind="ForAccount(p.Id).Registration"/></label><button @onclick='()=>Account(p.Id,"Correct")'>Correct</button>
 <label>Reason<input @bind="ForAccount(p.Id).Reason"/></label><label>Until<input type="datetime-local" @bind="ForAccount(p.Id).Until"/></label>
+@if(p.BookingUntil>Now){<p>@p.BookingMessage()</p><button @onclick='()=>Account(p.Id,"Restore bookings")'>Restore bookings</button>}
+else{<button @onclick='()=>Account(p.Id,"Pause bookings")'>Pause bookings</button>}
 <button @onclick='()=>Account(p.Id,"Suspend")'>Suspend</button><button @onclick='()=>Account(p.Id,"Reactivate")'>Reactivate</button></details>}
 </article>}</div>}
 @if(page is "Inbox" or "Dashboard"){

@@ -128,6 +128,23 @@ public sealed class ValidationSqlTests(ValidationDatabase database) : IClassFixt
     });
 
     [Fact]
+    public Task BookingPause() => Scenario(async (db, b) =>
+    {
+        await MakeAdmin(db);
+        var until = DateTime.UtcNow.AddDays(1);
+        await Assert.ThrowsAsync<Refused>(() => BookingRestrictions.Set(db, other, owner, until, "Review"));
+        await BookingRestrictions.Set(db, admin, other, until, "Review");
+        await db.SaveChangesAsync();
+        Assert.False(other.Suspended());
+        Task Reserve() => Reservations.Reserve(db, other, venue.Id, start.AddHours(1), "Practice");
+        var error = await Assert.ThrowsAsync<Refused>(Reserve);
+        Assert.Contains("Review", error.Message);
+        await BookingRestrictions.Set(db, admin, other, null, "Resolved");
+        await Reserve();
+        Assert.Equal("Confirmed", b.Status);
+    });
+
+    [Fact]
     public Task FeedbackIsPersonalAndRejectsStaleSuggestions() => Scenario(async (db, b) =>
     {
         other.Department = "CS";

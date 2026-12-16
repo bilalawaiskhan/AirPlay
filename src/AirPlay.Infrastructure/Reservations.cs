@@ -23,6 +23,7 @@ public static class Reservations
         var v = await db.Venues.Include(x => x.Sport).SingleOrDefaultAsync(x => x.Id == venueId)
             ?? throw new Refused("Choose an existing facility.");
         var now = DateTime.UtcNow;
+        Require(!(owner.BookingUntil > now), owner.BookingMessage());
         Require(start > now && start <= now.AddDays(v.Window), "Choose a time within the advance window.");
         var end = start.AddMinutes(v.Minutes);
         var day = Utc(Local(start).Date);
@@ -73,7 +74,7 @@ public static class Reservations
         Require(!actor.Suspended() && b.Active() && (admin || b.OwnerId == actor.Id));
         Require(b.Status != "Pending" || b.Created > now.AddHours(-24), "This booking request expired.");
         if (status == "Confirmed")
-            Require(!await db.Users.AnyAsync(p => p.Id == b.OwnerId && p.Until > now), "This account is suspended.");
+            Require(!await db.Users.AnyAsync(p => p.Id == b.OwnerId && (p.Until > now || p.BookingUntil > now)), "This account has a booking restriction or suspension.");
         Require(status switch
         {
             "Cancelled" => b.Start > now && (admin || now <= b.Start.AddMinutes(-b.Venue.Deadline)),

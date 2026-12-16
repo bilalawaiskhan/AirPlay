@@ -116,6 +116,9 @@ try{
  await a.getByText('Account',{exact:true}).first().click();
  await click(a,'Booking and match history');await a.getByText('Match · Class game',{exact:false}).first().waitFor();
  await fill(a,'Registration correction','xyz');await rejected(a,'Correct','numeric registration');
+ await fill(a,'Reason','Booking review');await click(a,'Pause bookings');await saved(a);
+ await t.getByText('Bookings paused until',{exact:false}).first().waitFor({timeout:20000});
+ await fill(a,'Reason','Restored');await click(a,'Restore bookings');await saved(a);
  await rejected(a,'Suspend','reason and valid end');
  await fill(a,'Reason','Local test restriction');await click(a,'Suspend');await saved(a);
  await t.getByText('Session ended or restricted.',{exact:false}).waitFor();

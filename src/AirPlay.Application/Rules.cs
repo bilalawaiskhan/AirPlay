@@ -17,6 +17,8 @@ public static class Rules
     public static DateTime Local(DateTime utc) => DateTime.SpecifyKind(utc.AddHours(5), DateTimeKind.Unspecified);
     public static DateTime Utc(DateTime local) => DateTime.SpecifyKind(local.AddHours(-5), DateTimeKind.Utc);
     public static bool Active(this Booking b) => b.Status is "Confirmed" or "Pending";
+    public static string BookingMessage(this Player p) => p.BookingUntil is DateTime end
+        ? $"Bookings paused until {Local(end):dd MMM yyyy HH:mm} PKT. {p.BookingReason}" : "";
     public static bool Suspended(this Player p) => p.Until > DateTime.UtcNow;
     public static bool Overlap(DateTime a, DateTime b, DateTime c, DateTime d) => a < d && b > c;
 }

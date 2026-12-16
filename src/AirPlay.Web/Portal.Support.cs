@@ -64,6 +64,11 @@ public partial class Portal
     {
         Require(key != id, "Cannot modify your own account here.");
         var user = await db.Users.SingleAsync(x => x.Id == key);
+        if (action is "Pause bookings" or "Restore bookings")
+        {
+            await BookingRestrictions.Set(db, p, user, action == "Pause bookings" ? Utc(until) : null, reason);
+            return;
+        }
         if (action == "Correct")
         {
             var number = registration.Trim();
@@ -75,7 +80,7 @@ public partial class Portal
         Require(action == "Reactivate" ? user.Suspended() : !user.Suspended(), "Choose a valid account status change.");
         Require(reason.Trim() != "" && (action == "Reactivate" || Utc(until) > Now), "Provide a reason and valid end date.");
         user.Until = action == "Reactivate" ? null : Utc(until); user.Restriction = reason; user.SecurityStamp = Guid.NewGuid().ToString();
-    }, true, reason);
+    }, true, action is "Suspend" or "Pause bookings" ? $"{reason} · Until {until:yyyy-MM-dd HH:mm} PKT" : reason);
         if (message.StartsWith("Saved")) accounts.Remove(key);
     }
     Task Submit() => Change("Support", category, (db, p) =>

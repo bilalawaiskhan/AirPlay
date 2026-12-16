@@ -69,3 +69,6 @@ Release build and AdminMetrics SQL test passed including role rejection and no-s
 
 ## Phase 10 — Add paged administrator account search and student history
 Release build and DirectoryAccess SQL test passed. Admin search covers name, registration, email, department and status. History includes bookings and match seats, with server-side role checks.
+
+## Phase 10 — Enforce expiring booking pauses separately from account suspension
+Release build and BookingPause SQL test passed. The BookingPause migration adds optional expiry and reason. Manual pauses block booking, moves, pending approval and court suggestions. Existing reservations remain intact. No automatic penalty is inferred.

@@ -332,6 +332,12 @@ namespace AirPlay.Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<string>("BookingReason")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("BookingUntil")
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("ConcurrencyStamp")
                         .IsConcurrencyToken()
                         .HasColumnType("nvarchar(max)");
