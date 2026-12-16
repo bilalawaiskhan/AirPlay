@@ -63,13 +63,8 @@ public partial class Portal
         var t = await db.Tickets.SingleAsync(t => t.Id == key); t.Response = reply; t.Status = state; t.Updated = Now;
         db.Notify(t.AuthorId, $"Support #{key} · {state}");
     }, true);
-    Task Attend(int key, string status) => Change("Attendance", key.ToString(), async (db, p) =>
-    {
-        var r = await db.Seats.Include(x => x.Game!).ThenInclude(g => g.Booking).SingleAsync(s => s.Id == key);
-        Require(r.Status == "Joined" && r.Game != null && !r.Game.Cancelled && r.Game.Booking.OwnerId == id && r.Game.Booking.End <= Now);
-        Require(status is "Present" or "Absent");
-        r.Attendance = status; db.Notify(r.PlayerId, "Attendance recorded · " + status);
-    });
+    Task Attend(int key, string status) => Change("Attendance", key.ToString(),
+        (db, p) => PostMatch.Mark(db, p, key, status), detail: status);
     Task Result(int key) => Change("Result", key.ToString(), async (db, p) =>
     {
         var g = await db.Games.Include(x => x.Booking).SingleAsync(x => x.Id == key);

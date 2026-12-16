@@ -54,3 +54,6 @@ Release build, 79 unit tests, 38 SQL tests and Edge passed. Verified Helpful, un
 
 ## Phase 9 — ranking evaluation
 Shared the portal top-five selection with a deterministic synthetic fixture. Release build passed with zero warnings, all 80 unit tests passed and the final Edge journey passed. The 38 SQL tests passed before the selection extraction. Median in-memory time was 6.07 ms and p95 was 11.79 ms for 30 samples. See docs/Guide.md for scope, reproduction and remaining real-world evaluation gaps.
+
+## Phase 10 — Allow authorized attendance corrections on finished matches
+Release build and AttendanceCorrections SQL test passed. Joined participants support Present, Absent, Excused and Unrecorded. The last two do not affect attendance rates.
