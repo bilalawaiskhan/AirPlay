@@ -57,3 +57,6 @@ Shared the portal top-five selection with a deterministic synthetic fixture. Rel
 
 ## Phase 10 — Allow authorized attendance corrections on finished matches
 Release build and AttendanceCorrections SQL test passed. Joined participants support Present, Absent, Excused and Unrecorded. The last two do not affect attendance rates.
+
+## Phase 10 — Record Blue and Green match outcomes and optional notes
+Release build and FinishedScores LocalDB test passed including score corrections, draw, invalid input, ownership and match timing. MatchNotes adds one nullable column. Completion uses the booking end time.

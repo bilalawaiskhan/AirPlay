@@ -257,6 +257,9 @@ namespace AirPlay.Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<string>("ResultNotes")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<int>("Skill")
                         .HasColumnType("int");
 

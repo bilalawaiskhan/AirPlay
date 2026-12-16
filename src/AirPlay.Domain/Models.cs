@@ -111,6 +111,7 @@ public class Game
     public string Kind { get; set; } = "Friendly";
     public string Positions { get; set; } = "";
     public string Result { get; set; } = "";
+    public string? ResultNotes { get; set; }
     public int Skill { get; set; } = 2;
     public int Required { get; set; } = 10;
     public int Capacity { get; set; } = 10;

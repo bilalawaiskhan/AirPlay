@@ -7,7 +7,11 @@ namespace AirPlay.Web;
 
 public partial class Portal
 {
-    string result = "", description = "", subject = "", category = "Feedback";
+    string description = "", subject = "", category = "Feedback";
+    sealed class ScoreForm { public string Score = "", Notes = ""; }
+    readonly Dictionary<int, ScoreForm> scores = [];
+    ScoreForm ScoreFor(Game g) => scores.TryGetValue(g.Id, out var form) ? form :
+        scores[g.Id] = new() { Score = g.Result, Notes = g.ResultNotes ?? "" };
     sealed class AccountForm
     {
         public string Reason { get; set; } = "";
@@ -65,13 +69,12 @@ public partial class Portal
     }, true);
     Task Attend(int key, string status) => Change("Attendance", key.ToString(),
         (db, p) => PostMatch.Mark(db, p, key, status), detail: status);
-    Task Result(int key) => Change("Result", key.ToString(), async (db, p) =>
+    async Task Result(int key)
     {
-        var g = await db.Games.Include(x => x.Booking).SingleAsync(x => x.Id == key);
-        Require(!g.Cancelled && g.Booking.OwnerId == id && g.Booking.End <= Now);
-        Validation.Score(result.Trim());
-        g.Result = result;
-    });
+        var form = scores[key];
+        await Change("Result", key.ToString(), (db, p) => PostMatch.Record(db, p, key, form.Score, form.Notes));
+        if (message.StartsWith("Saved")) scores.Remove(key);
+    }
 
 
 }

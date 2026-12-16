@@ -17,6 +17,25 @@ public static class PostMatch
             && (g.Booking.OwnerId == actor.Id || await IsAdmin(db, actor.Id)), "Only the organizer or an administrator can correct a finished match.");
     }
 
+    public static string Outcome(string score)
+    {
+        var parts = score.Split('-', ':', '–');
+        if (parts.Length != 2 || !int.TryParse(parts[0], out var blue) || !int.TryParse(parts[1], out var green)) return "";
+        return blue == green ? "Draw" : blue > green ? "Blue wins" : "Green wins";
+    }
+
+    public static async Task Record(Store db, Player actor, int key, string score, string notes)
+    {
+        var game = await db.Games.Include(g => g.Booking).SingleAsync(g => g.Id == key);
+        await Authorize(db, actor, game);
+        Validation.Score(score.Trim());
+        Require(Outcome(score) != "", "Enter two valid whole numbers.");
+        Validation.Text(notes, "match notes", 1000, true);
+        game.Result = score.Trim();
+        game.ResultNotes = notes.Trim();
+        game.Updated = DateTime.UtcNow;
+    }
+
     public static async Task Mark(Store db, Player actor, int key, string status)
     {
         Require(status is "Present" or "Absent" or "Excused" or "Unrecorded");

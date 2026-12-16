@@ -223,7 +223,7 @@ var g=games.FirstOrDefault(g=>!isTeam&&g.Id==key);
 <article>
 <small>@(isTeam?"TEAM":"MATCH") #@key · @(group.Hidden?"Private":"Public")</small>
 @if(isTeam&&teams.First(t=>t.Id==key).Logo is string logo&&logo!=""){<img src="@logo" alt=""/>}<h2>@group.Title</h2><p>@group.Description</p>
-@if(g!=null){<p>@g.Booking.Venue.Name · @When(g.Booking.Start)</p><p>@Math.Max(0,g.Capacity+g.Subs-rows.Count(x=>x.Status is "Joined" or "Offered")) spaces remaining</p><p>@g.Kind · @g.Policy · Skill @g.Skill · @g.Positions</p><b>@(g.Cancelled?"Cancelled":g.Booking.Status) · @rows.Count(x=>x.Status=="Joined") / @(g.Capacity+g.Subs) players</b><p>@g.Result</p>}
+@if(g!=null){<p>@g.Booking.Venue.Name · @When(g.Booking.Start)</p><p>@Math.Max(0,g.Capacity+g.Subs-rows.Count(x=>x.Status is "Joined" or "Offered")) spaces remaining</p><p>@g.Kind · @g.Policy · Skill @g.Skill · @g.Positions</p><b>@(g.Cancelled?"Cancelled":g.Booking.Status) · @rows.Count(x=>x.Status=="Joined") / @(g.Capacity+g.Subs) players</b>@if(g.Result!=""&&PostMatch.Finished(g,Now)){<p>Blue–Green @g.Result · @PostMatch.Outcome(g.Result) · Ended @When(g.Booking.End)</p><p>@g.ResultNotes</p>}}
 else{var club=teams.First(t=>t.Id==key);<p>@rows.Count(x=>x.Status=="Joined") / @club.MemberLimit members · @(club.Recruiting?"Recruiting":"Closed") · Skill @club.Skill</p>}
 @if(self!=null){<span class="tag">@self.Status @self.Side @self.Attendance</span>}
 @if(group.Open){
@@ -281,7 +281,11 @@ var side = name=="Blue"?blue:green;
 @if(blue.Length!=green.Length||blue.Length+green.Length!=starters.Length){<p>Uneven or incomplete sides. Switch players in Roster or balance again.</p>}
 }
 }
-@if(manager&&g!=null&&!g.Cancelled&&g.Booking.End<=Now){<label>Final score<input @bind="result"/></label><button @onclick="()=>Result(key)">Record result</button>}
+@if((manager||admin)&&g!=null&&PostMatch.Finished(g,Now)){
+<details><summary>Record result</summary>
+<label>Final score (Blue–Green)<input maxlength="24" placeholder="3-2" @bind="ScoreFor(g).Score"/></label>
+<label>Match notes (optional)<textarea maxlength="1000" @bind="ScoreFor(g).Notes"></textarea></label>
+<button @onclick="()=>Result(key)">Save result</button></details>}
 }
 </article>
 }
