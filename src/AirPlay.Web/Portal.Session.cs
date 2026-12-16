@@ -62,7 +62,8 @@ public partial class Portal
             venues = await db.Venues.Include(x => x.Sport).OrderBy(v => v.Name).ToListAsync();
             books = await db.Bookings.Include(b => b.Venue).Include(b => b.Owner).Where(b => admin || b.OwnerId == id).OrderByDescending(b => b.Start).Take(500).ToListAsync();
             notices = await db.Notices.Where(x => x.PlayerId == id).OrderByDescending(x => x.Id).Take(80).ToListAsync();
-            schedule = await db.Bookings.Where(b => b.End > Now && (b.Status == "Pending" || b.Status == "Confirmed")).Select(b => new Booking { Start = b.Start, End = b.End, VenueId = b.VenueId, OwnerId = b.OwnerId, Status = b.Status }).ToListAsync();
+            var midnight = Utc(Today);
+            schedule = await db.Bookings.Where(b => b.End > midnight && (b.Status == "Pending" || b.Status == "Confirmed")).Select(b => new Booking { Start = b.Start, End = b.End, VenueId = b.VenueId, OwnerId = b.OwnerId, Status = b.Status }).ToListAsync();
             blocks = await db.Closures.Where(c => c.End > Now).ToListAsync();
             await LoadMore(db);
         }

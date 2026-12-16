@@ -9,6 +9,7 @@
 @inject AuthenticationStateProvider Auth
 @inject ILogger<Portal> Log
 @inject Updates Updates
+@inject ICourtTimes CourtTimes
 @inject IWebHostEnvironment Hosting
 @implements IDisposable
 
@@ -312,6 +313,12 @@ else{var club=teams.First(t=>t.Id==key);<p>@rows.Count(x=>x.Status=="Joined") / 
 
 @if(page is "Dashboard" or "Recommendations"){
 <h2>Recommended for you</h2>
+@if(teams.Any(t=>t.CaptainId==id&&!t.Archived)){
+<label>Court times for<select @bind="suggestedTeam" @bind:after="Refresh">
+<option value="0">My schedule</option>
+@foreach(var t in teams.Where(t=>t.CaptainId==id&&!t.Archived)){<option value="@t.Id">@t.Name</option>}
+</select></label>
+}
 <div class="grid">@foreach(var a in suggestions.Where(s=>!dismissed.Contains(s.Key)).GroupBy(s=>s.Key[0]).SelectMany(g=>g.OrderByDescending(x=>x.Score).Take(page=="Dashboard"?1:5))){
 <article><small>@(a.Key[0]=='P'?"TEAMMATE":a.Key[0]=='M'?"MATCH":"COURT") · @a.Score% fit</small><h3>@a.Title</h3><p>@a.Why</p>
 <button @onclick="()=>Explore(a)">Explore</button><button @onclick='()=>Rate(a.Key,"Helpful")'>Helpful</button><button @onclick='()=>Rate(a.Key,"Dismiss")'>Dismiss</button></article>

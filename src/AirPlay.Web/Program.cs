@@ -12,6 +12,7 @@ var cfg = builder.Configuration;
 bool dev = builder.Environment.IsDevelopment() && cfg.GetValue<bool>("Demo");
 bool google = !string.IsNullOrWhiteSpace(cfg["Google:ClientId"]) && !string.IsNullOrWhiteSpace(cfg["Google:ClientSecret"]);
 var services = builder.Services;
+services.AddSingleton<ICourtTimes, CourtTimes>();
 services.AddDbContextFactory<Store>(o => o.UseSqlServer(cfg.GetConnectionString("AirPlay") ??
     (builder.Environment.IsDevelopment() ? Design.Local : throw new InvalidOperationException("Configure ConnectionStrings__AirPlay"))));
 services.AddIdentity<Player, IdentityRole>(o => o.User.RequireUniqueEmail = true)

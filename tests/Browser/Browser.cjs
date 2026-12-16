@@ -76,6 +76,12 @@ try{
  await click(t,'Inbox');await click(t,'Accept');await saved(t);console.log('Private invitation accepted');
  await click(t,'Matches');await click(t,'Match chat');await t.getByText('See you tomorrow',{exact:false}).waitFor();await click(t,'Mark chat read');await saved(t);console.log('Participant chat read');
  await click(t,'Teams');await click(t,'Request membership');await saved(t);await click(s,'Teams');await s.getByText('Roster',{exact:true}).click();await click(s,'Approve');await saved(s);console.log('Team approved');
+ await click(s,'Recommendations');
+ await s.getByLabel('Court times for').selectOption({label:'Team Jade'});
+ await s.locator('article').filter({hasText:'Demo court'}).first().getByRole('button',{name:'Explore'}).click();
+ await s.getByText('Review · Demo court',{exact:false}).waitFor();
+ if(await s.getByLabel('Purpose',{exact:true}).inputValue()!=='Team'||await s.locator('.review label select').evaluate(el=>el.selectedOptions[0]?.text)!=='Team Jade')throw Error('Team selection lost');
+ console.log('Team court recommendation opened review');
  await click(a,'Reports');await a.getByText('Confirmed · 1',{exact:false}).first().waitFor();
  for(const kind of ['CSV','Excel XML']){const download=a.waitForEvent('download');await a.getByText(kind,{exact:true}).click();const file=await download;const path=await file.path();if(!require('fs').readFileSync(path,'utf8').includes('Demo court'))throw Error('Missing court');}console.log('Reports exported');
  await a.getByText('Recommendation weights',{exact:true}).click();

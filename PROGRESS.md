@@ -42,3 +42,6 @@ Release build passed on .NET 10.0.405 with 75 unit and 35 LocalDB tests. Match s
 
 ## Phase 9 follow-up — teammate history
 Added shared participation and attendance scoring with a three-mark minimum for consistency. Release build passed with zero warnings, 76 unit tests and 36 SQL integration tests passed on fresh LocalDB schemas. The Edge retry passed including the private-match recommendation assertion and mobile overflow check. No existing database was reset. The 75% threshold remains unevaluated with real students. Recommendation latency at campus scale is unmeasured.
+
+## Phase 9 — court times
+Release build, 78 unit tests, 36 LocalDB tests and Edge passed. Verified captain selection through booking review after correcting the browser selector. Daily limits include earlier active-status bookings today. Utilization uses nominal opening hours.
