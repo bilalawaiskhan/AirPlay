@@ -1,0 +1,51 @@
+﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
+namespace AirPlay;
+
+public class Store(DbContextOptions<Store> options) : IdentityDbContext<Player>(options)
+{
+    public DbSet<Sport> Sports => Set<Sport>();
+    public DbSet<Venue> Venues => Set<Venue>();
+    public DbSet<Closure> Closures => Set<Closure>();
+    public DbSet<Booking> Bookings => Set<Booking>();
+    public DbSet<Game> Games => Set<Game>();
+    public DbSet<Team> Teams => Set<Team>();
+    public DbSet<Seat> Seats => Set<Seat>();
+    public DbSet<Post> Posts => Set<Post>();
+    public DbSet<Notice> Notices => Set<Notice>();
+    public DbSet<Bulletin> Bulletins => Set<Bulletin>();
+    public DbSet<Ticket> Tickets => Set<Ticket>();
+    public DbSet<Audit> Audits => Set<Audit>();
+    public DbSet<Weights> Weightss => Set<Weights>();
+    public DbSet<Rating> Ratings => Set<Rating>();
+
+    protected override void OnModelCreating(ModelBuilder model)
+    {
+        base.OnModelCreating(model);
+        foreach (var fk in model.Model.GetEntityTypes().SelectMany(x => x.GetForeignKeys()))
+            fk.DeleteBehavior = DeleteBehavior.NoAction;
+        model.Entity<Player>().HasIndex(x => x.NormalizedEmail).IsUnique();
+        model.Entity<Game>().HasIndex(x => x.BookingId).IsUnique();
+        model.Entity<Booking>().HasIndex(x => new { x.VenueId, x.Start, x.End });
+        model.Entity<Booking>().HasIndex(x => new { x.OwnerId, x.Start });
+        model.Entity<Booking>().ToTable(t => t.HasCheckConstraint("ValidInterval", "[End]>[Start]"));
+        model.Entity<Seat>().HasIndex(x => new { x.PlayerId, x.GameId }).IsUnique();
+        model.Entity<Seat>().HasIndex(x => new { x.PlayerId, x.TeamId }).IsUnique();
+        model.Entity<Seat>().ToTable(t => t.HasCheckConstraint("SingleRoster", "([TeamId] IS NULL AND [GameId] IS NOT NULL) OR ([GameId] IS NULL AND [TeamId] IS NOT NULL)"));
+        model.Entity<Notice>().HasIndex(x => new { x.PlayerId, x.Created });
+        model.Entity<Sport>().HasData(new Sport { Id = 1, Name = "Futsal", Icon = "⚽", Positions = "Goalkeeper, Defender, Winger, Pivot, Universal", Created = default, Updated = default });
+        model.Entity<Weights>().HasData(new Weights { Id = 1, Created = default, Updated = default });
+    }
+    // A transaction-owned lock also protects gaps where a reservation doesn't yet exist.
+    public async Task<Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction> Gate()
+    {
+        var transaction = await Database.BeginTransactionAsync();
+        await Database.ExecuteSqlRawAsync("""
+            DECLARE @rc int;
+            EXEC @rc=sys.sp_getapplock @Resource='AirPlayWorkflows',@LockMode='Exclusive',@LockOwner='Transaction',@LockTimeout=10000;
+            IF @rc<0 THROW 50001,'Busy',1;
+            """);
+        return transaction;
+    }
+}
+

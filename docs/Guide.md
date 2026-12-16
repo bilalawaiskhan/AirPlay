@@ -1,0 +1,89 @@
+﻿# Demonstration and engineering guide
+
+## What to demonstrate
+Manual registers cannot give simultaneous applicants a reliable shared view of scarce court time. AirPlay centralizes reservations and separates venue approval from match participation. Show the reservation race test and role checks alongside the interface. The FYP contribution includes explainable preference ranking and a deterministic team assignment algorithm. This project has no measured student adoption, accuracy or load results.
+
+1. Follow README.md. Admin opens Facilities and registers a named court. Keep the default futsal sport, 08–20 PKT, one-hour slots and capacity ten. For approval testing enable Approval. The calendar can block a future interval with a reason. Existing reservations must be resolved first.
+2. Student completes Profile, including degree, department and semester. Enter Futsal, Pivot, Mon, Tue and preferred hours such as 14, 15 in the appropriate fields. Public visibility controls directory discovery. Profile, venue and team pictures can be HTTPS URLs or RGB/RGBA PNGs. Submitted PNGs are readable by signed-in users with their randomized URL. Save changes after upload.
+3. Choose Facilities, Calendar, tomorrow and an open slot. Review the time and purpose. A pending request holds the interval. Admin reviews Bookings and approves from a different account. A student can request a new time. Admin enters the replacement PKT time and selects Reschedule. Review current and requested times before applying.
+4. Select Organize match on a confirmed booking. Set a title, required players, capacity and public or private visibility. Open Player2 in another browser context and complete onboarding. Use Invite player in the organizer’s match. Player2 accepts in Inbox. Demonstrate roster, chat and balancing with two or ten players. Use Teams to create a separate persistent club and approve a membership request. The captain can transfer control.
+5. Try Recommendations, dismiss an item and check that it remains hidden. After a real match ends the organizer records attendance in Roster and optionally submits the score. Completion does not imply attendance.
+6. Admin can update sports, review cases in Support, suspend a different account in Players with a reason and end time, publish campus notices, inspect Audit and filter Reports. Export CSV or Excel SpreadsheetML XML. Print through the browser. To close a court with active bookings, first notify and reschedule or cancel affected users. Use a reason for administrative cancellation.
+
+## Architecture and trust boundaries
+The domain defines entities including the Identity player. Application holds policies, recommendation algorithms, image validation and export encoding. Infrastructure owns EF migrations, transactional booking and roster commands and scheduled state transitions. The web host provides auth endpoints, interactive server components, a context factory and a recurring worker. No browser-supplied role or player identity is trusted. The server reads the authenticated identifier and rechecks the security stamp, role, profile requirement, restrictions and resource ownership before mutations. Read access to chat requires joined status. Private discovery is filtered by organizer, invitation, membership or administrative scope. The browser receives rendered markup over a Blazor circuit. Queries execute on the server.
+
+```mermaid
+flowchart LR
+ Student --> Profile --> Calendar --> Reserve
+ Student --> Discovery --> Join
+ Student --> Support
+ Admin --> Sports --> Facilities --> Calendar
+ Admin --> Decisions --> Reserve
+ Admin --> Support
+ Admin --> Reports
+ Reserve --> Organize --> Invite --> Join --> Chat
+ Join --> Balance --> Attendance
+```
+
+## Data model
+The generated migration is the authoritative column and index list. Identity tables enforce external key uniqueness and normalized email uniqueness. All workflow timestamps use UTC, with Pakistan local scheduling fixed at UTC+05. A venue uses local whole opening hours. Foreign keys use no automatic cascade. Status transitions retain history. The Seat check constraint requires exactly one parent roster. Filtered player/group unique indexes prevent duplicate memberships.
+
+```mermaid
+erDiagram
+ Player ||--o{ Booking : owns
+ Sport ||--o{ Venue : supports
+ Venue ||--o{ Closure : blocks
+ Venue ||--o{ Booking : reserves
+ Sport ||--o{ Booking : records
+ Booking ||--o| Game : hosts
+ Player ||--o{ Team : captains
+ Team o|--o{ Booking : uses
+ Team o|--o{ Seat : roster
+ Game o|--o{ Seat : roster
+ Player ||--o{ Seat : participates
+ Game ||--o{ Post : contains
+ Player ||--o{ Post : writes
+ Player ||--o{ Notice : receives
+ Player ||--o{ Ticket : submits
+ Player ||--o{ Rating : evaluates
+ Player ||--o{ Audit : acts
+```
+
+Bulletins hold publication times, audience and notification state. Weights contains the configurable match ranking coefficients. SQL audit entries are append-only in the application. Restrict database access separately.
+
+## Workflow invariants
+```mermaid
+flowchart TD
+ Login --> Google --> Verified{Verified and allowed?}
+ Verified -->|No| Deny
+ Verified -->|Yes| ExternalKey --> Role --> Profile
+ Profile --> Slot --> Lock --> Validate
+ Validate -->|Invalid| Rollback
+ Validate -->|Valid| PendingOrConfirmed
+ PendingOrConfirmed --> Pending --> Approved
+ Pending --> RejectedOrExpired
+ PendingOrConfirmed --> Confirmed
+ Approved --> Confirmed --> Publish
+ Publish --> Invitation --> Accept
+ Publish --> JoinRequest --> Approval
+ Approval --> Capacity
+ Accept --> Capacity
+ Capacity --> Joined
+ Capacity --> Waitlist --> Offer --> Accept
+ Joined --> Chat
+```
+
+A transaction-owned SQL Server sp_getapplock serializes mutations, including the empty-slot case. Intervals overlap when each starts before the other ends. Adjacent slots are legal. The booking service checks existing pending and confirmed intervals, closures, user schedules and limits before saving. A move updates the existing record only after validation. Cancellation propagates to the match. Match requests can wait when full, but invite acceptance fails if no seat remains. Offers count toward capacity and expire in 30 minutes. Invitations and pending holds expire after 24 hours or at start. The worker ticks each minute, stores sent markers with notifications, and completes unmarked reservations 24 hours after end. Restrictions expire by comparing the stored end to UTC. No background process infers attendance.
+
+## Ranking and evaluation
+Eligible public games exclude private, invitation-only, full, cancelled, past, conflicting and already requested games. Weighted binary features are normalized by the sum of weights. Defaults are sport 25, preferred local day/hour 25, position 20, skill 15, completed venue history 10 and filling up 5. Comma-separated preferences use exact case-insensitive tokens. Missing availability means unrestricted. Partner scoring uses sport 30, complementary positions 20, skill 20 and shared days and hours 15 each. Slots in the next week score 40 for availability, 40 for preferred time and 20 for familiar hours. Scores are heuristics, not probabilities. Dismissals filter future results. Helpful votes are stored for evaluation.
+
+Equal-size partitions fix the first player on one side to remove mirrored duplicates. The cost is 12 times the absolute skill gap, 20 times the goalkeeper count gap and the summed absolute defender, pivot and winger count gaps. For ten players only 126 distinct five-player splits are evaluated. A leader can override individual assignments. No external inference service, training corpus or personal demographic features are used.
+
+## Testing and operational limits
+Run dotnet test from the root. Unit tests include domain spoofing, timing, restrictions, ranking, balance, upload rejection and spreadsheet safety. Integration uses a unique LocalDB per run. To reproduce the browser test after running `dotnet build -c Release`, install Node and Edge and run `npm.cmd install --prefix .local playwright-core --ignore-scripts` then `./tests/Browser/Smoke.ps1` in PowerShell at the root. The script starts a loopback Development server, uses a disposable database and stops the server. It creates an untrusted developer certificate if necessary. Test browser contexts ignore local certificate trust.
+
+The global lock favors correctness over write throughput. All writers must follow the same protocol. In-process updates target one server. The fallback refresh recovers missed hints. A multi-node deployment needs shared keys, session affinity and a distributed update mechanism. Capabilities and remaining acceptance checks are tracked in PROGRESS.md. Test peak concurrent circuits and database query counts before a campus pilot. Use a patched runtime, TLS, restricted SQL permissions and regular tested backups. Avoid logging credentials and keep demo identities out of production.
+
+

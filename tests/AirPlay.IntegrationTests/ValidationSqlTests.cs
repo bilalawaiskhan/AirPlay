@@ -1,0 +1,174 @@
+using AirPlay;
+using Microsoft.EntityFrameworkCore;
+using Xunit;
+
+public sealed class ValidationDatabase : IAsyncLifetime
+{
+    readonly string connection = Design.Local.Replace("AirPlayAU", "AirPlayTest_" + Guid.NewGuid().ToString("N"));
+    public Store Open() => new(new DbContextOptionsBuilder<Store>().UseSqlServer(connection).Options);
+    public async Task InitializeAsync()
+    {
+        await using var db = Open();
+        await db.Database.MigrateAsync();
+    }
+    public Task DisposeAsync() => Task.CompletedTask;
+}
+
+public sealed class ValidationSqlTests(ValidationDatabase database) : IClassFixture<ValidationDatabase>
+{
+    readonly Player owner = new() { Id = "owner" };
+    readonly Player other = new() { Id = "other" };
+    readonly Player admin = new() { Id = "admin" };
+    readonly Venue venue = new() { Name = "Test court", SportId = 1 };
+    readonly DateTime start = Rules.Utc(Rules.Local(DateTime.UtcNow).Date.AddDays(2).AddHours(10));
+
+    // Keep each scenario independent even if its final assertion fails.
+    async Task Scenario(Func<Store, Booking, Task> check)
+    {
+        await using var db = database.Open();
+        await using var tx = await db.Gate();
+        db.AddRange(owner, other, admin, venue);
+        var b = new Booking { Venue = venue, Owner = owner, SportId = 1, Status = "Confirmed", Start = start, End = start.AddHours(1), Purpose = "Practice" };
+        db.Add(b);
+        await db.SaveChangesAsync();
+        await check(db, b);
+    }
+
+    [Theory]
+    [InlineData("Pending", "Confirmed", true, false)]
+    [InlineData("Pending", "Rejected", true, false)]
+    [InlineData("Pending", "Completed", true, true)]
+    [InlineData("Confirmed", "Rejected", true, true)]
+    [InlineData("Confirmed", "No-show", true, true)]
+    [InlineData("Cancelled", "Confirmed", true, true)]
+    [InlineData("Completed", "Cancelled", true, true)]
+    [InlineData("Expired", "Confirmed", true, true)]
+    [InlineData("Confirmed", "Cancelled", false, false)]
+    [InlineData("Pending", "Confirmed", false, true)]
+    public Task InvalidTransitions(string current, string next, bool privileged, bool different) => Scenario(async (db, b) =>
+    {
+        b.Status = current; b.Start = DateTime.UtcNow.AddHours(1); b.End = b.Start.AddHours(1);
+        await Assert.ThrowsAsync<Refused>(() => Reservations.Transition(db, b, different ? admin : owner, privileged, next, "reason"));
+        Assert.Equal(current, b.Status);
+    });
+
+    [Fact]
+    public Task ApprovalRequiresCurrentHoldAndReasonForRejection() => Scenario(async (db, b) =>
+    {
+        b.Status = "Pending";
+        await Assert.ThrowsAsync<Refused>(() => Reservations.Transition(db, b, admin, true, "Rejected", " "));
+        b.Created = DateTime.UtcNow.AddHours(-25);
+        await Assert.ThrowsAsync<Refused>(() => Reservations.Transition(db, b, admin, true, "Confirmed", ""));
+        b.Created = DateTime.UtcNow;
+        await Reservations.Transition(db, b, admin, true, "Confirmed", "");
+        Assert.Equal("Confirmed", b.Status);
+    });
+
+    [Theory]
+    [InlineData("maintenance")]
+    [InlineData("past")]
+    [InlineData("off-grid")]
+    [InlineData("too far ahead")]
+    [InlineData("too soon")]
+    [InlineData("active limit")]
+    [InlineData("unknown purpose")]
+    [InlineData("missing team")]
+    [InlineData("suspension")]
+    [InlineData("inactive sport")]
+    public Task InvalidReservation(string rule) => Scenario(async (db, b) =>
+    {
+        var time = start.AddDays(1);
+        var purpose = "Practice";
+        switch (rule)
+        {
+            case "maintenance": venue.Status = "Under maintenance"; break;
+            case "past": time = start.AddDays(-4); break;
+            case "off-grid": time = time.AddMinutes(1); break;
+            case "too far ahead": time = start.AddDays(7); break;
+            case "too soon": venue.Notice = 6 * 1440; break;
+            case "active limit": venue.Limit = 1; break;
+            case "unknown purpose": purpose = "Other"; break;
+            case "missing team": purpose = "Team"; break;
+            case "suspension": owner.Until = DateTime.UtcNow.AddDays(1); break;
+            case "inactive sport": (await db.Sports.SingleAsync()).Active = false; break;
+        }
+        await db.SaveChangesAsync();
+        await Assert.ThrowsAsync<Refused>(() => Reservations.Reserve(db, owner, venue.Id, time, purpose));
+        Assert.Single(await db.Bookings.ToListAsync());
+    });
+
+    [Fact]
+    public Task RequestChecksAvailabilityWithoutMovingTheOriginal() => Scenario(async (db, b) =>
+    {
+        await Reservations.Reserve(db, other, venue.Id, start.AddHours(1), "Practice");
+        await db.SaveChangesAsync();
+        await Assert.ThrowsAsync<Refused>(() => Reservations.RequestMove(db, b, owner, start.AddHours(1)));
+        await Assert.ThrowsAsync<Refused>(() => Reservations.RequestMove(db, b, other, start.AddHours(2)));
+        await Assert.ThrowsAsync<Refused>(() => Reservations.RequestMove(db, b, owner, start.AddMinutes(5)));
+        await Assert.ThrowsAsync<Refused>(() => Reservations.RequestMove(db, b, owner, start));
+        Assert.Null(b.Requested);
+        await Reservations.RequestMove(db, b, owner, start.AddHours(2));
+        Assert.Equal(start, b.Start);
+        Assert.Equal(start.AddHours(2), b.Requested);
+        await Reservations.Reserve(db, owner, venue.Id, b.Requested!.Value, b.Purpose, b);
+        Assert.Equal(start.AddHours(2), b.Start);
+        Assert.Null(b.Requested);
+    });
+
+    [Fact]
+    public Task PublicationRequiresEligibleOwner() => Scenario(async (db, b) =>
+    {
+        var g = new Game { BookingId = b.Id, Title = "Match" };
+        await Assert.ThrowsAsync<Refused>(() => Rosters.Publish(db, other, g));
+        b.Status = "Pending";
+        await Assert.ThrowsAsync<Refused>(() => Rosters.Publish(db, owner, g));
+        b.Status = "Confirmed";
+        await Rosters.Publish(db, owner, g);
+        await db.SaveChangesAsync();
+        await Assert.ThrowsAsync<Refused>(() => Rosters.Publish(db, owner, new() { BookingId = b.Id, Title = "Duplicate" }));
+    });
+
+    [Theory]
+    [InlineData("private")]
+    [InlineData("approval")]
+    [InlineData("invitation")]
+    [InlineData("conflict")]
+    [InlineData("expired")]
+    [InlineData("suspended")]
+    [InlineData("cancelled")]
+    [InlineData("hidden")]
+    [InlineData("long note")]
+    [InlineData("chat")]
+    public Task RosterRules(string rule) => Scenario(async (db, b) =>
+    {
+        var g = new Game { BookingId = b.Id, Title = "Match", Private = rule == "private", Policy = rule == "approval" ? "Approval" : rule == "invitation" ? "Invite" : "Open" };
+        await Rosters.Publish(db, owner, g); await db.SaveChangesAsync();
+        Task Act(Player actor, string action, string note = "") => Rosters.Update(db, actor, g.Id, false, other.Id, action, note: note);
+        switch (rule)
+        {
+            case "approval":
+                await Act(other, "Join"); await db.SaveChangesAsync();
+                await Assert.ThrowsAsync<Refused>(() => Act(admin, "Approve"));
+                await Act(owner, "Approve"); await db.SaveChangesAsync();
+                Assert.True(await db.Seats.AnyAsync(s => s.PlayerId == other.Id && s.Status == "Joined")); return;
+            case "expired":
+                await Act(owner, "Invite"); await db.SaveChangesAsync();
+                (await db.Seats.SingleAsync(s => s.PlayerId == other.Id)).Expires = DateTime.UtcNow.AddMinutes(-1);
+                await db.SaveChangesAsync(); await Assert.ThrowsAsync<Refused>(() => Act(other, "Accept")); return;
+            case "suspended": other.Until = DateTime.UtcNow.AddDays(1); await Assert.ThrowsAsync<Refused>(() => Act(owner, "Invite")); break;
+            case "hidden": other.Visible = false; await Assert.ThrowsAsync<Refused>(() => Act(owner, "Invite")); return;
+            case "long note": await Assert.ThrowsAsync<Refused>(() => Act(owner, "Invite", new string('a', 241))); return;
+            case "cancelled": g.Cancelled = true; break;
+            case "conflict":
+                db.Add(new Booking { Owner = other, Venue = new Venue { SportId = 1, Name = "Second" }, SportId = 1, Start = start, End = start.AddHours(1), Status = "Confirmed" });
+                await db.SaveChangesAsync(); break;
+            case "chat":
+                await Assert.ThrowsAsync<Refused>(() => Rosters.Chat(db, owner, g.Id, " "));
+                await Assert.ThrowsAsync<Refused>(() => Rosters.Chat(db, owner, g.Id, new string('x', 1001)));
+                await Rosters.Chat(db, owner, g.Id, "First"); await db.SaveChangesAsync();
+                await Assert.ThrowsAsync<Refused>(() => Rosters.Chat(db, owner, g.Id, "Second")); return;
+        }
+        await Assert.ThrowsAsync<Refused>(() => Act(other, "Join"));
+    });
+}
+

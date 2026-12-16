@@ -1,0 +1,38 @@
+﻿# AirPlay delivery record
+Read PROJECT_SPEC.md for the full acceptance checklist and README.md for setup. This is a working local build with open acceptance items. No public deployment.
+
+## Implementation plan and outcomes
+Follow the ordered tasks in section 40. For each change restore as needed, build, run the relevant unit suite and run SQL tests after changes to workflow rules. Test affected screens against a fresh schema. The initial build required NuGet access outside the sandbox. The installed 10.0.302 SDK supports net10.0. Packages were updated from flagged versions to 10.0.16. NuGet restore and the debug build succeeded with no warnings. No production load or penetration testing has been conducted.
+
+1. Foundation built. Four source projects, two xUnit projects, local dotnet-ef manifest, configuration via environment and user secrets.
+2. Identity, external Google flow, explicit admin allowlist, opt-in local demo login, schema and seeds built. Initial, InvitationTracking and NotificationPreferences migrations applied to AirPlayAU and fresh SQL test instances. Live Google consent and callback require credentials.
+3. Responsive Blazor shell built. First browser runs revealed a missing runtime script. RequiresAspNetWebAssets, MapStaticAssets and the fingerprint-aware asset reference fixed it.
+4. Student profiles, sport and facility settings, closures and PNG uploads built. PNG rejection covered by unit tests. Headless Edge submitted a valid PNG.
+5. Calendar and reservation service built. Transaction-owned SQL app lock serializes competing writes. Concurrency, adjacent slots, rollback on failed reschedule, daily limit, owner cancellation, approval holds, rejection, maintenance and expiry exercised on LocalDB.
+6. Match publication, join and approval, invitation-only access, capacity, waitlist promotion and substitution implemented. SQL tests exercise concurrent join, duplicate, full match and cancellation. Browser tested a private invitation.
+7. Teams, discovery, invitation decisions, limits, membership requests, archival and captain transfer built. SQL checks include unauthorized removal and transfer. Current invitation fields retain the most recent invitation for each roster membership.
+8. Persisted inbox, authenticated chat, reminders, scheduled bulletins and expiry worker built. Idempotence verified for expired holds and announcement dispatch. Blazor circuits receive local refresh hints with a 12-second fallback. Optional SMTP is implemented but external delivery requires configuration and verification.
+9. Weighted content ranking, time recommendations, dismissal, feedback and deterministic sides built. Ranking, missing data and balanced goalkeepers covered by unit tests. No trained model or human relevance evaluation.
+10. Attendance, results, suspensions, account corrections, support and audit views built. Role checks and security stamp revalidation protect server actions. Further end-to-end moderation and post-match verification pending.
+11. SQL aggregated booking reports, charts, CSV, Excel XML, printing and filters built. Browser tested file content for a real test venue. Utilization denominator uses current nominal hours and does not reconstruct historical closures.
+12. Latest xUnit run on LocalDB passed 11 unit tests and 1 multi-step integration test. Browser tests covered admin and student demo login, facility creation, profile completion, booking, match creation, chat, team creation, private invitation acceptance, membership approval, CSV and Excel XML. Additional tests passed closure and reopening, booking approval, student cancellation, participant chat reads and sign-out. The measured 390 px student view had no horizontal overflow.
+13. Release publish succeeded and EF reported no pending model changes. Deployment, demonstration and engineering notes prepared. See docs/Guide.md.
+
+## Remaining acceptance work
+- Configure and verify real Google sign-in, account denial and admin provisioning. Configure a production host, patched shared runtime, SQL credentials, durable keys and backups. Configure and test SMTP if email is desired.
+- Full accessibility, device, production load and security review, all negative cases in section 36, worker restart and parallel instance tests are outstanding. Large lists are bounded, without comprehensive paging. Circuit refresh cost and serialized writes need measurement before campus-wide use.
+- UI and workflow gaps include advanced discovery filters, full historical invitation records, match drafts, organizer transfer, granular restrictions, no-show escalation, per-event notification preferences, full notification deep links and complete report breakdowns. Some requirements are represented by combined tabs. See PROJECT_SPEC.md sections 11–30 for the complete target.
+- Add retention for orphan files, test all administrative transitions, refine registration formatting, strengthen feedback evaluation, and review report accuracy for changed operating schedules. Review session expiry for long-lived circuits. Do not treat the current demo as production sign-off.
+
+## Published Release check
+Ran the published application on loopback using fresh SQL Server LocalDB databases. Development displayed the optional seeded match recommendation. Production redirected anonymous requests to login and returned 404 for POST /demo even with Demo configured. Database health checks passed. A repeat unseeded browser test passed through logout. Test servers were stopped. The ignored .local folder contains tool caches and published output. Isolated AirPlayBrowser_* and AirPlayTest_* databases were retained. No credentials were included in source control.
+
+## Registration validation update
+Only verified @students.au.edu.pk addresses are eligible for registration and sign-in, including allowlisted administrators. Both Google domain checks and Identity validation precede persistence. Cookies and active circuits recheck account eligibility. Demo accounts use synthetic student addresses and remain excluded from SMTP. Existing development fixtures are upgraded only through their bound Demo login.
+Release build passed with no warnings. All 25 unit and 2 SQL integration tests passed. The Edge smoke run on 7265 passed, including the domain notice and development onboarding. Real Google authorization still requires configured credentials. An existing Debug process was left intact and must be restarted for this change.
+
+## Expanded validation review
+The final Release run passed 73 unit tests, 35 SQL integration tests, and the expanded browser journey. The Release build and publish succeeded. Regression coverage now includes field constraints, reschedule requests, expired approvals, booking state transitions, suspension and reactivation, form isolation and support privacy. See docs/Validation.md for the tested scope and remaining gaps.
+
+## Monochrome interface
+Adapted the linked flight-booking layout to AirPlay with original goalkeeper and ball artwork, locally hosted DM Sans, top navigation and responsive court search. More opens secondary pages. The search filters available court times by day, venue, sport and time of day. Selection opens review with the chosen purpose. Booking limits and player conflicts are still enforced on submission. The interface uses a light theme. The Release build and browser test passed at 1280 and 390 pixels, including search through submission. Previews in docs/previews show fictional local data.

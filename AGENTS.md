@@ -1,0 +1,1 @@
+Follow PROJECT_SPEC.md and the phase plan in PROGRESS.md. Use .NET 10, SQL Server and Blazor Server. Check actor, status and ownership on every operation. Keep secrets outside Git. Build and test each phase, record evidence and gaps. Never reset existing databases.

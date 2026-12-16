@@ -1,0 +1,373 @@
+﻿@using AirPlay
+@using static AirPlay.Rules
+@using Microsoft.EntityFrameworkCore
+@using Microsoft.AspNetCore.Components.Forms
+@using Microsoft.AspNetCore.Components.Web
+@using Microsoft.AspNetCore.Components.Authorization
+@using System.Security.Claims
+@inject IDbContextFactory<Store> Factory
+@inject AuthenticationStateProvider Auth
+@inject ILogger<Portal> Log
+@inject Updates Updates
+@inject IWebHostEnvironment Hosting
+@implements IDisposable
+
+@if(me==null){<main role="status">@(message==""?"Opening AirPlay…":message)</main>}
+else{
+<div class="workspace @(page=="Dashboard"?"home":"inside")">
+<header tabindex="-1" @ref="pageTop" class="top" @key="page"><a class="brand" href="/" aria-label="AirPlay home">AirPlay<img width="32" height="32" alt="" src="/mark.svg"/></a>
+<nav aria-label="Main navigation">
+@foreach(var tab in Tabs.Take(5)){<button class="@(page==tab?"selected":"")" @onclick="()=>Go(tab)">@tab</button>}
+<details class="extra"><summary class="@(Tabs.Skip(5).Contains(page)?"selected":"")">More</summary>
+<div class="tray">@foreach(var tab in Tabs.Skip(5).Where(t=>t!="Inbox"&&t!="Profile")){<button class="@(page==tab?"selected":"")" @onclick="()=>Go(tab)">@tab</button>}</div></details>
+</nav>
+<div class="account">
+<button class="bell" aria-label="Inbox" title="Inbox" @onclick='()=>Go("Inbox")'><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M5 10a7 7 0 0 1 14 0c0 5 2 5 2 7H3c0-2 2-2 2-7ZM10 20q2 3 4 0"/></svg>@if(notices.Any(n=>!n.Read)){<span>@notices.Count(n=>!n.Read)</span>}</button>
+<button class="avatar" title="@me.Name" aria-label="Profile" @onclick='()=>Go("Profile")'>@if(me.Photo!=""&&Validation.Image(me.Photo)){<img alt="" src="@me.Photo"/>}else{@me.Name.FirstOrDefault()}</button>
+<form method="post" action="/logout"><AntiforgeryToken/><button class="exit" title="Sign out" aria-label="Sign out"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M10 4H4v16h6m-1-8h12m-5-5 5 5-5 5"/></svg></button></form>
+</div></header>
+<main>
+@if(message!=""){<div class="alert" role="status">@message <button @onclick='()=>message=""'>Dismiss</button></div>}
+@if(page!="Dashboard"){<div class="page-title"><small>AIR UNIVERSITY / @(admin?"ADMIN":"STUDENT")</small><h1>@(page)</h1></div>}
+@if(page=="Profile"){
+<p>@seats.Count(r=>r.PlayerId==id&&r.Attendance=="Present") attended · @seats.Count(r=>r.PlayerId==id&&r.Attendance=="Absent") missed · @seats.Count(r=>r.PlayerId==id&&r.Status=="Invited") pending invitations</p>
+}
+@if(page=="Dashboard"){
+<div class="showcase"><div class="action-shot" aria-hidden="true"><span>AirPlay</span><img src="/save.jpg" alt="" fetchpriority="high"/></div>
+<div class="intro"><h1>@(admin?"Manage courts.":"Book your court.")<br/>@(admin?"Plan the week.":"Find your five.")</h1>
+<p>Welcome, @me.Name.Split(' ')[0]. You have @books.Count(b=>b.Active()&&b.End>Now) active reservations and @seats.Count(r=>r.PlayerId==id&&r.Status=="Invited") pending invitations.</p></div>
+<button class="feature" @onclick='()=>Go("Matches")'><b>Find a match</b><span>Campus futsal</span><img src="/ball.jpg" alt=""/><div><strong>5-a-side</strong><i><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></i></div></button></div>
+<section class="panel finder" id="search">
+<div class="row"><h2><img src="/mark.svg" width="23" alt=""/>Find a court</h2><button class="plain" @onclick='()=>Go("Bookings")'>My bookings <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></button></div>
+<div class="filters">
+@foreach(var part in Periods){<button aria-pressed="@(periodChoice==part?"true":"false")" class="@(periodChoice==part?"selected":"")" @onclick="()=>ChoosePeriod(part)">@part</button>}
+</div>
+<div class="fields">
+<label>Sport<select @bind="sportFilter" @bind:after="ResetVenue"><option value="0">All sports</option>@foreach(var s in sports.Where(x=>x.Active)){<option value="@s.Id">@s.Name</option>}</select></label>
+<label>Facility<select @bind="courtFilter" @bind:after="ClearSearch"><option value="0">All facilities</option>@foreach(var v in SearchVenues()){<option value="@v.Id">@v.Name</option>}</select></label>
+<label>Play date<input type="date" min="@Today.ToString("yyyy-MM-dd")" @bind="searchDate" @bind:after="ClearSearch"/></label>
+<label>Purpose<select @bind="purpose"><option>Practice</option><option>Public match</option><option>Private match</option><option>Team</option></select></label>
+<button class="btn" @onclick="()=>searched=true"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>Search</button></div>
+<div class="row fine"><span>Local time · PKT</span><button class="plain" @onclick='()=>Go("Facilities")'>All facilities ↗</button></div>
+@if(searched){
+var results=SearchVenues().Where(v=>courtFilter==0||v.Id==courtFilter).Select(v=>(Court:v,Times:OpenTimes(v).ToList())).Where(x=>x.Times.Count>0).ToList();
+<div class="matches" role="status">
+@if(results.Count==0){<p>No open slots found. Try another date or time of day.</p>}
+@foreach(var hit in results){<h3>@hit.Court.Name · @hit.Court.Minutes min</h3>
+@foreach(var time in hit.Times){<button @onclick="()=>Pick(hit.Court.Id,time)">@Local(time).ToString("HH:mm")</button>}}
+</div>}
+</section>
+<div class="intro-block"><small>@Today.ToString("dddd, dd MMMM").ToUpperInvariant()</small><h2>Your day at AirPlay</h2></div>
+<div class="grid shortcuts">
+@foreach(var tab in new[]{"Bookings","Teams","Recommendations"}){<button @onclick="()=>Go(tab)">@tab <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></button>}
+</div>
+}
+@if(page=="Profile"){
+<section><h2>@me.Email</h2><p>Registration @me.Registration · Joined @Local(me.Created).ToShortDateString()</p>
+<div class="profile-form"><label>Name<input type="text" @bind="draft.Name"/></label>
+<label>Department<input type="text" @bind="draft.Department"/></label>
+<label>Degree<input type="text" @bind="draft.Degree"/></label>
+<label>Semester<input type="number" min="1" max="16" @bind="draft.Semester"/></label>
+<label>Picture URL (HTTPS or uploaded PNG)<input type="text" @bind="draft.Photo"/></label><label>Profile PNG<InputFile accept="image/png" OnChange='e=>Upload(e,"profile")'/></label>
+<label>Bio<input type="text" maxlength="500" @bind="draft.Bio"/></label>
+<label>Sports<input type="text" @bind="draft.Sports"/></label>
+<label>Positions<input type="text" @bind="draft.Positions"/></label>
+<label>Days (Mon, Tue…)<input type="text" @bind="draft.Days"/></label>
+<label>Hours (14, 15…)<input type="text" @bind="draft.Times"/></label>
+<label>Skill · 1 Beginner, 2 Intermediate, 3 Advanced<input type="number" min="1" max="3" @bind="draft.Skill"/></label>
+<label>Show in player directory<input type="checkbox" @bind="draft.Visible"/></label>
+<label>Reminders<input type="checkbox" @bind="draft.Alerts"/></label>
+<label>Request email alerts (if campus SMTP enabled)<input type="checkbox" @bind="draft.EmailAlerts"/></label>
+</div><p>Choose positions and sports separated by commas. @string.Join(" · ",sports.Select(s=>s.Name+" — "+s.Positions))</p>
+<button class="btn" @onclick="SaveProfile">Save profile</button></section>
+}
+
+@if(admin&&page=="Sports"){
+@foreach(var s in sports){<button @onclick="()=>sport=s">@s.Name · @(s.Active?"Active":"Inactive")</button>}
+<section><label>Name<input type="text" @bind="sport.Name"/></label>
+<label>Description<input type="text" @bind="sport.Description"/></label>
+<label>Icon<input type="text" @bind="sport.Icon"/></label>
+<label>Positions<input type="text" @bind="sport.Positions"/></label>
+<label>Minimum<input type="number" @bind="sport.Minimum"/></label>
+<label>Maximum<input type="number" @bind="sport.Maximum"/></label>
+<label>PerSide<input type="number" @bind="sport.PerSide"/></label>
+<label>Sides<input type="number" @bind="sport.Sides"/></label>
+<label>Subs<input type="number" @bind="sport.Subs"/></label>
+<label>Minutes<input type="number" @bind="sport.Minutes"/></label>
+<label>Active<input type="checkbox" @bind="sport.Active"/></label>
+<button class="btn" @onclick="SaveSport">Save sport</button><button @onclick="()=>sport=new()">New</button></section>
+}
+@if(page=="Facilities"&&venues.FirstOrDefault(v=>v.Id==chosen) is Venue court){
+<section class="calendar" tabindex="-1" @ref="calendarPanel"><h2>@court.Name</h2><p>@court.Window days ahead · @court.Notice min notice · cancel @court.Deadline min ahead · @(court.Approval?"Approval required":"Instant confirmation")</p>
+@if(slot!=default&&SlotStatus(court,slot)=="Open"){
+<div class="review" tabindex="-1" @ref="reviewPanel"><h3>Review · @court.Name / @When(slot) / @court.Minutes min</h3>
+<select aria-label="Purpose" @bind="purpose"><option>Practice</option><option>Public match</option><option>Private match</option><option>Team</option></select>
+@if(purpose=="Team"){<label>Team<select @bind="teamId"><option value="0">Choose your team</option>@foreach(var t in teams.Where(t=>t.CaptainId==id&&t.SportId==court.SportId)){<option value="@t.Id">@t.Name</option>}</select></label>}
+<button class="btn" @onclick="Book">Submit reservation</button></div>}
+<label>Date<input type="date" @bind="date" @bind:after="ClearSlot"/></label><label>Full week<input type="checkbox" @bind="week" @bind:after="ClearSlot"/></label>
+@for(int i=0;i<(week?7:1);i++){
+var day=date.Date.AddDays(i);
+<div class="time-list">
+<h3>@day.ToString("ddd, dd MMM")</h3>
+@for(int m=court.Open*60;m+court.Minutes<=court.Close*60;m+=court.Minutes){
+var start=Utc(day.AddMinutes(m));
+var status=SlotStatus(court,start);
+<button disabled="@(status!="Open")" class="@(slot==start?"selected":"")" @onclick="()=>ChooseSlot(start)">@Local(start).ToString("HH:mm") · @status</button>
+}</div>}
+@if(admin){
+<h3>Block period</h3><label>From<input type="datetime-local" @bind="blockStart"/></label><label>Until<input type="datetime-local" @bind="blockEnd"/></label><label>Reason<input @bind="closureReason"/></label><button @onclick="Block">Block</button>
+@foreach(var c in blocks.Where(c=>c.VenueId==chosen)){<p>@When(c.Start) – @When(c.End) · @c.Reason <button @onclick='()=>Unblock(c.Id)'>Reopen</button></p>}
+}
+</section>}
+@if(page=="Facilities"){
+@if(admin){
+<details open="@(venue.Id!=0)"><summary>Manage facility · @venue.Name</summary>
+<label>Sport<select @bind="venue.SportId">@foreach(var s in sports){<option value="@s.Id">@s.Name</option>}</select></label>
+<label>Name<input type="text" @bind="venue.Name"/></label>
+<label>Location<input type="text" @bind="venue.Location"/></label>
+<label>Campus<input type="text" @bind="venue.Campus"/></label>
+<label>Description<input type="text" @bind="venue.Description"/></label>
+<label>Image<input type="text" @bind="venue.Image"/></label><label>Facility PNG<InputFile accept="image/png" OnChange='e=>Upload(e,"venue")'/></label>
+<label>Rules<input type="text" @bind="venue.Rules"/></label>
+<label>Capacity<input type="number" @bind="venue.Capacity"/></label>
+<label>Opening hour<input type="number" @bind="venue.Open"/></label>
+<label>Closing hour<input type="number" @bind="venue.Close"/></label>
+<label>Slot minutes<input type="number" @bind="venue.Minutes"/></label>
+<label>Advance days<input type="number" @bind="venue.Window"/></label>
+<label>Notice minutes<input type="number" @bind="venue.Notice"/></label>
+<label>Daily<input type="number" @bind="venue.Daily"/></label>
+<label>Active limit<input type="number" @bind="venue.Limit"/></label>
+<label>Cancel minutes<input type="number" @bind="venue.Deadline"/></label>
+<label>Approval<input type="checkbox" @bind="venue.Approval"/></label>
+<label>Status<select @bind="venue.Status">@foreach(var st in new[]{"Available","Temporarily unavailable","Under maintenance","Closed","Inactive"}){<option>@st</option>}</select></label>
+<button class="btn" @onclick="SaveVenue">Save facility</button><button @onclick="()=>venue=new(){SportId=1}">New</button></details>
+}
+<label>Search<input @bind="query" @bind:event="oninput" placeholder="Sport or facility"/></label>
+<div class="grid">@foreach(var v in venues.Where(v=>Fits(v.Name+v.Sport.Name))){
+<article>@if(v.Image!=""){<img src="@v.Image" alt="@v.Name"/>}<small>@v.Sport.Name @(string.IsNullOrWhiteSpace(v.Campus)?"":"· "+v.Campus)</small><h2>@v.Name</h2>
+<span class="tag">@v.Status</span><p>@(string.IsNullOrWhiteSpace(v.Location)?"":v.Location+" · ")@v.Open:00 – @v.Close:00 · @v.Minutes min</p>
+<p>@v.Description</p><p>@v.Rules</p>
+<button class="btn" @onclick="()=>SelectCourt(v.Id)">Calendar</button>
+@if(admin){<button @onclick="()=>venue=v">Edit</button>}</article>
+}</div>
+@if(venues.Count==0){<p>No facilities registered. Administrators can add one above.</p>}
+}
+
+@if(page is "Bookings" or "Dashboard"){
+<h2>@(page=="Dashboard"?"Next booking":"Reservations")</h2>
+@if(page=="Bookings"){<label>Search<input @bind="query" @bind:event="oninput"/></label>}
+@if(!books.Any(b=>b.Active()&&b.End>Now)){<p>No upcoming bookings.</p>}
+<div class="grid">
+@foreach(var b in page=="Dashboard"?books.Where(b=>b.Active()&&b.End>Now).OrderBy(b=>b.Start).Take(1):books.Where(b=>Fits(b.Status+b.Venue.Name+b.Owner.Name))){
+<article><small>AP-@b.Id · @b.Owner.Name</small><h2>@b.Venue.Name</h2><p>@When(b.Start) – @Local(b.End).ToString("HH:mm") · @b.Purpose</p><span class="tag">@b.Status</span> @b.Reason
+@if(b.Requested is DateTime req){<p>Requested @When(req)</p>}
+@if(page=="Bookings"&&b.Active()){
+@if(b.Start>Now){
+@if(admin){<label>Decision reason<input @bind="ForBooking(b.Id).Reason"/></label>}
+<label>New time (PKT)<input type="datetime-local" @bind="ForBooking(b.Id).Move"/></label>
+<button @onclick='()=>Decide(b.Id,"Cancelled")'>Cancel booking</button>
+<button @onclick="()=>Move(b.Id)">@(admin?"Reschedule":"Request change")</button>
+@if(admin&&b.Status=="Pending"&&b.OwnerId!=id){
+<button @onclick='()=>Decide(b.Id,"Confirmed")'>Approve</button><button @onclick='()=>Decide(b.Id,"Rejected")'>Reject</button>}
+@if(b.Status=="Confirmed"&&b.OwnerId==id){<button @onclick='()=>Prepare(b)'>Organize match</button>}
+}else if(admin&&b.End<=Now&&b.Status=="Confirmed"){<button @onclick='()=>Decide(b.Id,"Completed")'>Complete</button><button @onclick='()=>Decide(b.Id,"No-show")'>No-show</button>}
+}
+</article>}
+</div>}
+
+@if(page=="Matches"){
+<details open="@(game.BookingId>0)"><summary>Publish a match</summary>
+<label>Confirmed booking<select @bind="game.BookingId"><option value="0">Choose booking</option>@foreach(var b in books.Where(b=>b.Status=="Confirmed"&&b.OwnerId==id&&b.Start>Now&&(b.Id==game.BookingId||!games.Any(g=>g.BookingId==b.Id)))){<option value="@b.Id">@b.Venue.Name · @When(b.Start)</option>}</select></label>
+<label>Title<input type="text" @bind="game.Title"/></label>
+<label>Description<input type="text" @bind="game.Description"/></label>
+<label>Kind<select @bind="game.Kind"><option>Friendly</option><option>Casual</option><option>Competitive</option><option>Practice</option></select></label>
+<label>Positions<input type="text" @bind="game.Positions"/></label>
+<label>Skill<input type="number" min="1" max="3" @bind="game.Skill"/></label>
+<label>Required<input type="number" @bind="game.Required"/></label>
+<label>Capacity<input type="number" @bind="game.Capacity"/></label>
+<label>Subs<input type="number" @bind="game.Subs"/></label>
+<label>Private<input type="checkbox" @bind="game.Private"/></label>
+<label>Joining policy<select @bind="game.Policy"><option>Open</option><option>Approval</option><option>Invite</option></select></label>
+<button class="btn" @onclick="Publish">@(game.Id==0?"Publish":"Save match")</button></details>
+}
+@if(page=="Teams"){
+<details open="@(team.Id!=0)"><summary>Create team</summary>
+<label>Sport<select @bind="team.SportId">@foreach(var s in sports.Where(s=>s.Active)){<option value="@s.Id">@s.Name</option>}</select></label>
+<label>Name<input type="text" @bind="team.Name"/></label>
+<label>Description<input type="text" @bind="team.Description"/></label>
+<label>Logo<input type="text" @bind="team.Logo"/></label><label>Logo PNG<InputFile accept="image/png" OnChange='e=>Upload(e,"team")'/></label>
+<label>Private<input type="checkbox" @bind="team.Private"/></label>
+<label>MemberLimit<input type="number" @bind="team.MemberLimit"/></label>
+<label>Recruiting<input type="checkbox" @bind="team.Recruiting"/></label>
+<label>Skill<input type="number" min="1" max="3" @bind="team.Skill"/></label>
+<button @onclick="CreateTeam">@(team.Id==0?"Create team":"Save club")</button></details>
+}
+@if(page is "Matches" or "Teams" or "Dashboard" or "Inbox"){
+@if(page is "Matches" or "Teams"){
+<label>Search<input @bind="query" @bind:event="oninput" placeholder="Name, position, venue…"/></label><label>My groups<input type="checkbox" @bind="mine"/></label>
+}
+@if(page=="Dashboard"){<h2>Upcoming matches</h2>}
+@if(page=="Inbox"){<h2>Invitations and offers</h2>
+@foreach(var sent in new[]{false,true}){
+<details><summary>@(sent?"Sent":"Received") invitations</summary>
+@foreach(var inv in invitations.Where(x=>sent?x.SenderId==id:x.PlayerId==id)){
+<p>@(inv.Game?.Title??inv.Team?.Name) · @(sent?inv.Player.Name:"To you") · @inv.Invitation · @inv.Note · @When(inv.Sent!.Value)</p>
+@if(sent&&inv.Status=="Invited"){<button @onclick='()=>WithdrawInvite(inv)'>Withdraw invite</button>}
+}</details>}}
+<div class="grid">
+@foreach(var group in Groups()){
+var key=group.Key;var isTeam=group.IsTeam;var rows=Members(key,isTeam);var self=rows.FirstOrDefault(x=>x.PlayerId==id);
+var manager=group.Owner==id;
+var g=games.FirstOrDefault(g=>!isTeam&&g.Id==key);
+<article>
+<small>@(isTeam?"TEAM":"MATCH") #@key · @(group.Hidden?"Private":"Public")</small>
+@if(isTeam&&teams.First(t=>t.Id==key).Logo is string logo&&logo!=""){<img src="@logo" alt=""/>}<h2>@group.Title</h2><p>@group.Description</p>
+@if(g!=null){<p>@g.Booking.Venue.Name · @When(g.Booking.Start)</p><p>@Math.Max(0,g.Capacity+g.Subs-rows.Count(x=>x.Status is "Joined" or "Offered")) spaces remaining</p><p>@g.Kind · @g.Policy · Skill @g.Skill · @g.Positions</p><b>@(g.Cancelled?"Cancelled":g.Booking.Status) · @rows.Count(x=>x.Status=="Joined") / @(g.Capacity+g.Subs) players</b><p>@g.Result</p>}
+else{var club=teams.First(t=>t.Id==key);<p>@rows.Count(x=>x.Status=="Joined") / @club.MemberLimit members · @(club.Recruiting?"Recruiting":"Closed") · Skill @club.Skill</p>}
+@if(self!=null){<span class="tag">@self.Status @self.Side @self.Attendance</span>}
+@if(group.Open){
+@if(self==null||self.Status is "Declined" or "Left" or "Expired"){
+@if(!group.Hidden&&g?.Policy!="Invite"){<button class="btn" @onclick='()=>Respond(group,id,"Join")'>@(isTeam?"Request membership":"Join / waitlist")</button>}
+}else if(self.Status is "Invited" or "Offered"){
+<button class="btn" @onclick='()=>Respond(group,id,"Accept")'>Accept</button><button @onclick='()=>Respond(group,id,"Decline")'>Decline</button>
+}else if(!manager){<button @onclick='()=>Respond(group,id,"Leave")'>Leave</button>}
+@if(manager){
+<details><summary>Invite player</summary><label>Invitation message<input maxlength="240" @bind="inviteNote"/></label>
+@foreach(var player in players.Where(p=>p.Id!=id&&p.Visible&&!rows.Any(s=>s.PlayerId==p.Id&&s.Status is "Joined" or "Invited" or "Requested"))){
+<button @onclick='()=>Respond(group,player.Id,"Invite")'>@player.Name</button>}
+</details>}
+}
+@if(manager||self?.Status=="Joined"||admin){
+<details><summary>Roster</summary>
+@foreach(var r in rows.Where(r=>r.Status is "Joined" or "Waiting" or "Requested" or "Invited" or "Offered")){
+<p>@r.Player.Name · @(r.PlayerId==group.Owner?"Leader":r.Status) @r.Side @r.Position @(r.Substitute?"Substitute":"") @r.Attendance</p>
+@if(manager&&group.Open&&r.PlayerId!=id){
+@if(r.Status=="Requested"){<button @onclick='()=>Respond(group,r.PlayerId,"Approve")'>Approve</button>}
+@if(isTeam&&r.Status=="Joined"){<button @onclick='()=>Respond(group,r.PlayerId,"Transfer")'>Transfer captaincy</button>}
+<button @onclick='()=>Respond(group,r.PlayerId,"Remove")'>Remove</button>}
+@if(manager&&g!=null&&group.Open&&r.Status=="Joined"){<button @onclick='()=>Switch(r.Id)'>Switch side</button><label>Position<input @bind="position"/></label><button @onclick="()=>Assign(r.Id)">Assign</button>}
+@if(manager&&g!=null&&!g.Cancelled&&g.Booking.End<=Now&&r.Status=="Joined"){
+<button @onclick='()=>Attend(r.Id,"Present")'>Present</button><button @onclick='()=>Attend(r.Id,"Absent")'>Absent</button>}
+}
+</details>
+@if((manager||admin)&&group.Open){@if(manager){<button @onclick="()=>EditGroup(group)">Edit details</button>}<button @onclick="()=>Close(group)">@(isTeam?"Archive team":"Cancel match")</button>}
+@if(g!=null&&self?.Status=="Joined"&&!g.Cancelled){
+<button @onclick="()=>OpenChat(key)">Match chat</button>
+@if(unread.TryGetValue(key,out var count)&&count>0){<span class="tag">@count unread</span>}
+@if(chat==key){
+@foreach(var post in posts){<p><b>@post.Author.Name</b> · @When(post.Created)<br/>@post.Body</p>
+@if(post.AuthorId!=id){<button @onclick="()=>Flag(post.Id)">Report message #@post.Id</button>}
+@if(manager||admin){<button @onclick="()=>Moderate(post.Id)">Hide message</button>}}
+@if(posts.Count==chatLimit){<button @onclick="MorePosts">Earlier messages</button>}
+<button @onclick="()=>MarkChat(key)">Mark chat read</button>
+<label>Message<input maxlength="1000" @bind="body"/></label><button @onclick="Send">Send</button>
+}}
+@if(manager&&g!=null&&group.Open){
+<button @onclick="()=>Balance(key)">Balance sides</button><p>Equal sizes, minimizing skill and position gaps. Goalkeepers have priority.</p>
+@foreach(var side in rows.Where(x=>x.Side!=""&&x.Status=="Joined").GroupBy(x=>x.Side)){<b>@side.Key · @side.Sum(x=>x.Player.Skill) skill points </b>}
+}
+@if(manager&&g!=null&&!g.Cancelled&&g.Booking.End<=Now){<label>Final score<input @bind="result"/></label><button @onclick="()=>Result(key)">Record result</button>}
+}
+</article>
+}
+</div>
+@if(!Groups().Any()){<p>No @(page=="Inbox"?"pending invitations":"matching groups") yet.</p>}
+}
+@if(page=="Players"){
+<label>Search players<input @bind="query" @bind:event="oninput"/></label>
+<div class="grid">@foreach(var p in players.Where(p=>Fits(p.Name+p.Department+p.Positions+p.Sports+p.Skill+p.Days+p.Times))){
+<article>@if(p.Photo!=""&&Validation.Image(p.Photo)){<img src="@p.Photo" alt=""/>}<h2>@p.Name</h2><p>@p.Department · @p.Positions · Skill @p.Skill</p><p>@p.Bio</p><p>@p.Sports · @p.Days @p.Times</p>
+@if(p.Id!=id&&p.Visible){
+@foreach(var group in Owned()){<button @onclick='()=>Respond(group,p.Id,"Invite")'>Invite to @group.Title</button>}
+}
+@if(admin){
+<details><summary>Account</summary><p>@p.Email · @p.Registration</p>
+<p>@p.Restriction @p.Until</p>
+<label>Registration correction<input @bind="ForAccount(p.Id).Registration"/></label><button @onclick='()=>Account(p.Id,"Correct")'>Correct</button>
+<label>Reason<input @bind="ForAccount(p.Id).Reason"/></label><label>Until<input type="datetime-local" @bind="ForAccount(p.Id).Until"/></label>
+<button @onclick='()=>Account(p.Id,"Suspend")'>Suspend</button><button @onclick='()=>Account(p.Id,"Reactivate")'>Reactivate</button></details>}
+</article>}</div>}
+@if(page is "Inbox" or "Dashboard"){
+<h2>Notifications</h2>
+@if(notices.Count==0){<p>You’re up to date.</p>}else{
+<button @onclick="ReadAll">Mark all read</button>
+@foreach(var n in notices.Take(page=="Dashboard"?3:80)){<section><small>@When(n.Created) · @(n.Read?"Read":"New")</small><p>@n.Body</p>@if(!n.Read){<button @onclick="()=>Mark(n.Id)">Mark read</button>}</section>}}
+}
+
+@if(page is "Announcements" or "Dashboard"){
+<h2>Campus news</h2>
+@if(admin&&page=="Announcements"){
+<section><label>Title<input type="text" @bind="news.Title"/></label>
+<label>Body<input type="text" @bind="news.Body"/></label>
+<label>Kind<input type="text" @bind="news.Kind"/></label>
+<label>Start<input type="datetime-local" @bind="news.Start"/></label>
+<label>End<input type="datetime-local" @bind="news.End"/></label>
+<label>Audience<select @bind="news.Audience"><option>Everyone</option><option>Students</option><option>Administrators</option></select></label>
+<button @onclick="Announce">Publish / schedule</button></section>}
+@if(bulletins.Count==0){<p>No current announcements.</p>}
+@foreach(var a in bulletins){
+<section><small>@a.Kind · @When(a.Start) – @When(a.End)</small><h3>@a.Title</h3><p>@a.Body</p>
+@if(admin&&page=="Announcements"){<button @onclick="()=>Withdraw(a.Id)">Withdraw</button>}</section>}
+}
+
+@if(page is "Dashboard" or "Recommendations"){
+<h2>Recommended for you</h2>
+<div class="grid">@foreach(var a in suggestions.Where(s=>!dismissed.Contains(s.Key)).GroupBy(s=>s.Key[0]).SelectMany(g=>g.OrderByDescending(x=>x.Score).Take(page=="Dashboard"?1:5))){
+<article><small>@(a.Key[0]=='P'?"TEAMMATE":a.Key[0]=='M'?"MATCH":"COURT") · @a.Score% fit</small><h3>@a.Title</h3><p>@a.Why</p>
+<button @onclick="()=>Explore(a)">Explore</button><button @onclick='()=>Rate(a.Key,"Helpful")'>Helpful</button><button @onclick='()=>Rate(a.Key,"Dismiss")'>Dismiss</button></article>
+}</div>
+@if(suggestions.All(s=>dismissed.Contains(s.Key))){<p>No eligible suggestions yet. Update your profile or check back later.</p>}}
+
+@if(page=="Support"){
+@if(!admin){
+<section><label>Category<select @bind="category"><option>Feedback</option><option>Complaint</option><option>Facility issue</option><option>Player report</option></select></label>
+<label>Subject or reference<input @bind="subject"/></label><label>Details<textarea @bind="description"></textarea></label><button @onclick="Submit">Submit privately</button></section>}
+@if(tickets.Count==0){<p>No cases yet.</p>}
+@foreach(var t in tickets){<section><small>#@t.Id @t.Kind · @t.Status · @When(t.Created)</small><h3>@t.Subject</h3><p>@t.Body</p><p>@t.Response</p>
+@if(admin){<label>Reply<input @bind:get='replies.GetValueOrDefault(t.Id,"")' @bind:set='value=>replies[t.Id]=value??""'/></label><button @onclick='()=>Review(t.Id,"In review")'>In review</button><button @onclick='()=>Review(t.Id,"Resolved")'>Resolve</button><button @onclick='()=>Review(t.Id,"Dismissed")'>Dismiss case</button>}</section>}
+}
+@if(admin&&page=="Audit"){
+<label>Filter<input @bind="query" @bind:event="oninput"/></label>
+@foreach(var x in audits.Where(x=>Fits(x.Action+x.Actor.Name+x.Target))){
+<section><small>@When(x.Created) · @x.Actor.Name</small><h3>@x.Action · @x.Target</h3><p>@x.Detail</p></section>}}
+
+@if(admin&&page is "Reports" or "Dashboard"){
+<h2>Facility usage</h2>
+@if(page=="Reports"){
+<label>From<input type="date" @bind="fromDate"/></label><label>Through<input type="date" @bind="through"/></label>
+<label>Facility<select @bind="reportVenue"><option value="0">All</option>@foreach(var v in venues){<option value="@v.Id">@v.Name</option>}</select></label>
+<label>Sport<select @bind="reportSport"><option value="0">All sports</option>@foreach(var s in sports){<option value="@s.Id">@s.Name</option>}</select></label>
+<label>Booking status<select @bind="reportStatus"><option value="">All</option>@foreach(var status in new[]{"Pending","Confirmed","Completed","Expired","Cancelled","Rejected","No-show"}){<option>@status</option>}</select></label>
+<label>Booking department<input @bind="department"/></label>
+<label>Match activity<select @bind="matchState"><option value="">All</option><option>Cancelled</option><option>Scheduled or played</option></select></label>
+<button @onclick="Refresh">Apply filters</button>
+<a class="btn" download="AirPlay.csv" href="@Export.Download(report.Concat(trends),false)">CSV</a>
+<a class="btn" download="AirPlay.xml" href="@Export.Download(report.Concat(trends),true)">Excel XML</a>
+}
+<p>@period · @report.Sum(r=>r.Count) bookings · @report.Where(r=>r.Status=="No-show").Sum(r=>r.Count) no-shows</p>
+<div class="grid">
+@foreach(var v in venues.Where(v=>reportVenue==0||v.Id==reportVenue)){
+var rows=report.Where(r=>r.Venue==v.Name);
+var minutes=rows.Where(r=>r.Status is "Completed" or "Confirmed").Sum(r=>r.Minutes);
+var percent=100.0*minutes/Math.Max(1,days*60*(v.Close-v.Open));
+<article><h3>@v.Name</h3>
+<progress max="100" value="@percent" aria-label="Reserved hours"></progress><p>@percent.ToString("F1")% of scheduled hours reserved</p>
+@foreach(var r in rows){<p>@r.Sport · @r.Status · @r.Count (@r.Minutes min)</p>}</article>}
+</div>
+@if(page=="Reports"){
+<h2>Participation and trends</h2>
+<div class="grid">@foreach(var series in trends.GroupBy(x=>x.Venue)){
+<article><h3>@series.Key</h3>
+@foreach(var item in series){<p>@item.Sport @item.Status · @item.Count</p><progress max="@series.Max(x=>x.Count)" value="@item.Count" aria-label="@item.Status"></progress>}</article>}</div>
+<details><summary>Recommendation weights</summary>
+<label>Sport<input type="number" @bind="weights.Sport"/></label>
+<label>Availability<input type="number" @bind="weights.Availability"/></label>
+<label>Position<input type="number" @bind="weights.Position"/></label>
+<label>Skill<input type="number" min="1" max="3" @bind="weights.Skill"/></label>
+<label>History<input type="number" @bind="weights.History"/></label>
+<label>Space<input type="number" @bind="weights.Space"/></label>
+<button @onclick="SaveWeights">Update weights</button></details>}
+}
+
+</main><footer>AirPlay · Air University <button class="plain" @onclick='()=>Go("Support")'>Contact support ↗</button></footer></div>
+}
