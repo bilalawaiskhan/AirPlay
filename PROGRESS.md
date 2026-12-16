@@ -75,3 +75,6 @@ Release build and BookingPause SQL test passed. The BookingPause migration adds 
 
 ## Phase 10 — Assign private complaints and track review through resolution
 Release build and CaseLifecycle SQL test passed. Edge verified private review, assignment, reporter response, terminal status, dashboard, account history, pause and restoration. Added case pages and filters after that run. The smoke script now waits for startup. CaseAssignment adds optional assignment and closure fields.
+
+## Phase 10 — Record transactional admin changes and protect searchable audit history
+Release build passed with zero warnings or errors. All 80 unit and 46 LocalDB tests passed. EF reported no pending model changes. Edge verified the full journey including audit search, privacy, complaint closure, account history, booking restrictions and mobile overflow. Post-match corrections were tested through SQL services, not a browser. Only fresh databases were migrated. Direct SQL write permissions remain a deployment responsibility.

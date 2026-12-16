@@ -26,6 +26,8 @@ public partial class Portal
     string caseStatus = "";
     Task LoadCases(int number) { casePage = number; return Refresh(); }
     List<Audit> audits = [];
+    int auditOffset;
+    Task AuditPage(int offset) { auditOffset = offset; return Refresh(); }
     string directoryDepartment = "", directoryStatus = "", historyUser = "";
     int directoryPage, historyPage;
     List<Player>? directory;
@@ -59,7 +61,7 @@ public partial class Portal
         if (admin) cases = cases.Include(t => t.Author).Include(t => t.AssignedTo);
         tickets = await cases.OrderByDescending(t => t.Status == "Open" || t.Status == "In review")
             .ThenByDescending(t => t.Id).Skip(casePage * 20).Take(21).ToListAsync();
-        audits = admin ? await db.Audits.Include(a => a.Actor).OrderByDescending(a => a.Id).Take(200).ToListAsync() : [];
+        audits = admin ? await AuditTrail.Page(db, me!, page == "Audit" ? query.Trim() : "", page == "Audit" ? auditOffset : 0) : [];
         await LoadReports(db);
     }
     async Task Account(string key, string action)

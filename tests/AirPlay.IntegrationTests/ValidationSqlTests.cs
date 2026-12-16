@@ -163,6 +163,25 @@ public sealed class ValidationSqlTests(ValidationDatabase database) : IClassFixt
     });
 
     [Fact]
+    public Task AuditProtection() => Scenario(async (db, b) =>
+    {
+        await MakeAdmin(db);
+        await Assert.ThrowsAsync<Refused>(() => AuditTrail.Page(db, owner, "", 0));
+        var ticket = new Ticket { Author = owner, Body = "Sensitive complaint" };
+        db.Add(ticket);
+        await AuditTrail.Save(db, admin, "Support", "Private reply");
+        var entry = Assert.Single(await AuditTrail.Page(db, admin, "Ticket", 0));
+        Assert.Equal($"Ticket #{ticket.Id}", entry.Target);
+        Assert.DoesNotContain("Sensitive", entry.Detail);
+        Assert.DoesNotContain("Private", entry.Detail);
+        var audit = await db.Audits.SingleAsync();
+        audit.Detail = "Edited";
+        await Assert.ThrowsAsync<Refused>(() => db.SaveChangesAsync());
+        db.Audits.Remove(audit);
+        Assert.Throws<Refused>(() => db.SaveChanges());
+    });
+
+    [Fact]
     public Task FeedbackIsPersonalAndRejectsStaleSuggestions() => Scenario(async (db, b) =>
     {
         other.Department = "CS";

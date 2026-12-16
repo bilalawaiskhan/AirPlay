@@ -1,6 +1,6 @@
 ﻿# AirPlay validation record
 
-The Release build passed with zero warnings and zero errors. The final local run passed 73 unit tests and 35 SQL Server integration tests with no skips. A separate headless Edge journey passed using the Development provider on port 7265. Each run migrates fresh LocalDB databases. No existing application records are required.
+The Phase 10 Release build passed with zero warnings and zero errors. The local run passed 80 unit tests and 46 SQL Server integration tests with no skips. A separate headless Edge journey uses the Development provider on port 7265. Each run migrates fresh LocalDB databases. No existing application records are required.
 
 | Area | Verified cases |
 | --- | --- |
@@ -10,6 +10,8 @@ The Release build passed with zero warnings and zero errors. The final local run
 | Matches and teams | Eligible organizer, duplicate publication, capacity, concurrent joins, private access, approvals, expiry, conflicts, full invites, waitlist promotion, captain authority and transfer |
 | Communication | Chat participation, blank messages, length and rate limits, private support tickets, empty announcements and replies, reminder worker repeat processing |
 | Administration | Required decision reasons, separate action fields, invalid registration corrections, suspension, session invalidation, blocked login, reactivation, report download content |
+| Phase 10 SQL | Joined-seat attendance corrections, result ownership and timing, personal totals, dashboard and history authorization, booking pauses, case closure, generated audit keys, audit edit and deletion rejection |
+| Phase 10 Edge | Campus overview, student history, private case assignment and closure, booking pause and early restoration |
 | Recommendations and results | Weight bounds, preference ranking, goalkeeper split and team sizes, score syntax, CSV and XML encoding |
 
 The browser suite caught a closure reason reused in a booking rejection. It now checks that the second action refuses a blank reason after a successful closure.

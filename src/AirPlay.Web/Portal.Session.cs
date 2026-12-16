@@ -86,8 +86,9 @@ public partial class Portal
             Require(!restricted || admin);
             Require(admin || actor.Department != "" || action == "Profile", "Complete your profile first.");
             await work(db, actor);
-            if (admin) db.Audits.Add(new Audit { ActorId = id, Target = target, Action = action, Detail = detail });
-            await db.SaveChangesAsync(); await tx.CommitAsync(); if (action == "Closure") closureReason = "";
+            if (admin) await AuditTrail.Save(db, actor, action, detail);
+            else await db.SaveChangesAsync();
+            await tx.CommitAsync(); if (action == "Closure") closureReason = "";
             Updates.Signal(); message = "Saved successfully.";
         }
         catch (Refused e) { message = e.Message; }

@@ -19,6 +19,24 @@ public class Store(DbContextOptions<Store> options) : IdentityDbContext<Player>(
     public DbSet<Weights> Weightss => Set<Weights>();
     public DbSet<Rating> Ratings => Set<Rating>();
 
+    void ProtectAudit()
+    {
+        Rules.Require(!ChangeTracker.Entries<Audit>().Any(e => e.State is EntityState.Modified or EntityState.Deleted),
+            "Audit records cannot be edited or removed.");
+    }
+
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        ProtectAudit();
+        return base.SaveChanges(acceptAllChangesOnSuccess);
+    }
+
+    public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        ProtectAudit();
+        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+    }
+
     protected override void OnModelCreating(ModelBuilder model)
     {
         base.OnModelCreating(model);

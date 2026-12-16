@@ -140,7 +140,7 @@ static async Task<IResult> Login(SignInManager<Player> sign, Store db, UserLogin
         if (!await db.Roles.AnyAsync(r => r.Name == role)) { db.Roles.Add(new IdentityRole(role) { NormalizedName = role.ToUpperInvariant() }); await db.SaveChangesAsync(); }
         if (!(await users.RemoveFromRolesAsync(p, await users.GetRolesAsync(p))).Succeeded || !(await users.AddToRoleAsync(p, role)).Succeeded) return Denied();
         await users.UpdateSecurityStampAsync(p);
-        db.Audits.Add(new Audit { Actor = p, Action = "Role assigned", Target = p.Id, Detail = role }); await db.SaveChangesAsync();
+        db.Audits.Add(new Audit { Actor = p, Action = "Role assigned", Target = "Player #" + p.Id, Detail = role }); await db.SaveChangesAsync();
     }
     await tx.CommitAsync(); await sign.SignInWithClaimsAsync(p, false, [new Claim("airplay-expiry", DateTime.UtcNow.AddHours(4).Ticks.ToString())]); return Results.Redirect("/");
 }

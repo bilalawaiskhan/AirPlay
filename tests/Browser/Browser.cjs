@@ -130,6 +130,12 @@ try{
  console.log('Suspension invalidated session and blocked sign-in');
  await fill(a,'Reason','Test finished');await click(a,'Reactivate');await saved(a);
  await click(t,'Player2');await t.locator('header nav').waitFor();console.log('Reactivation verified');
+ await click(a,'Audit');
+ await fill(a,'Filter by action, actor or record','Review Resolved');
+ await click(a,'Search log');
+ await a.getByText('Review Resolved · Ticket #',{exact:false}).first().waitFor();
+ if(await a.getByText('Only for admin',{exact:false}).count())throw Error('Private body copied into audit');
+ console.log('Audit record and privacy verified');
  const overflow=await s.evaluate(()=>document.documentElement.scrollWidth-innerWidth);
  console.log('mobile overflow',overflow);if(overflow>0)throw Error('Overflow');
  await click(s,'Sign out');await s.waitForURL('**/login');console.log('Signed out');
