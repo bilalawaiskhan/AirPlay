@@ -68,6 +68,9 @@ try{
  await click(s,'Match chat');await rejected(s,'Send','1000 characters');await fill(s,'Message','See you tomorrow');await click(s,'Send');await saved(s);console.log('Chat saved');
  await click(s,'Teams');await s.locator('main summary').first().click();await rejected(s,'Create team','team name');await fill(s,'Name','Team Jade');await click(s,'Create team');await saved(s);console.log('Team saved');
  const t=await open('Player2');await fill(t,'Department','CS');await fill(t,'Degree','BS');await fill(t,'Semester','2');await click(t,'Save profile');await saved(t);
+ await click(t,'Recommendations');
+ await t.locator('article').filter({hasText:'Demo court'}).first().waitFor();
+ if(await t.locator('article').filter({hasText:'Class game'}).count())throw Error('Private match recommended');
  await click(t,'Matches');if(await t.getByText('Class game').count())throw Error('Private match leaked');
  await click(s,'Matches');await s.getByText('Invite player',{exact:true}).click();await click(s,'Player2');await saved(s);
  await click(t,'Inbox');await click(t,'Accept');await saved(t);console.log('Private invitation accepted');

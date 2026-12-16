@@ -36,3 +36,6 @@ The final Release run passed 73 unit tests, 35 SQL integration tests, and the ex
 
 ## Monochrome interface
 Adapted the linked flight-booking layout to AirPlay with original goalkeeper and ball artwork, locally hosted DM Sans, top navigation and responsive court search. More opens secondary pages. The search filters available court times by day, venue, sport and time of day. Selection opens review with the chosen purpose. Booking limits and player conflicts are still enforced on submission. The interface uses a light theme. The Release build and browser test passed at 1280 and 390 pixels, including search through submission. Previews in docs/previews show fictional local data.
+
+## Phase 9 follow-up — match ranking
+Release build passed on .NET 10.0.405 with 75 unit and 35 LocalDB tests. Match scoring now omits unknown and disabled signals, includes attended venues and checks joined conflicts beyond the browsing limit. Added a private-match browser assertion. The first Edge run stopped during Node startup under memory pressure, before the assertion ran. No accuracy study.

@@ -3,6 +3,53 @@ using Xunit;
 public class Ranking
 {
     [Fact]
+    public void UnknownPreferencesAndDisabledWeightsDoNotClaimMatches()
+    {
+        var ai = new Recommendations();
+        var game = new Game { Booking = new() };
+        var weights = new Weights { Space = 0 };
+        var cold = ai.Match(new(), game, "Futsal", 8, null, weights);
+        Assert.Equal(100, cold.Score);
+        Assert.Equal("Similar skill", cold.Why);
+        var visitor = ai.Match(new(), game, "Futsal", 8, false, weights);
+        Assert.Equal(60, visitor.Score);
+        Assert.True(ai.Match(new(), game, "Futsal", 8, true, weights).Score > visitor.Score);
+        weights.Skill = 0;
+        Assert.Equal(0, ai.Match(new(), game, "Futsal", 8, null, weights).Score);
+    }
+
+    [Fact]
+    public void MatchEligibilityRespectsActorRegistrationAndReservedPlaces()
+    {
+        var now = DateTime.UtcNow;
+        var player = new Player();
+        var game = new Game { Capacity = 1, Booking = new() { Status = "Confirmed", Start = now.AddDays(1) } };
+        bool Eligible(params Seat[] roster) => Recommendations.Eligible(player, game, roster, now, false);
+        Assert.True(Eligible());
+        Assert.False(Recommendations.Eligible(player, game, [], now, true));
+        Assert.False(Eligible(new Seat { Status = "Offered" }));
+        Assert.False(Eligible(new Seat { Status = "Requested", PlayerId = player.Id }));
+        Assert.True(Eligible(new Seat { Status = "Expired", PlayerId = player.Id }));
+        game.Private = true;
+        Assert.False(Eligible());
+        game.Private = false;
+        game.Policy = "Invite";
+        Assert.False(Eligible());
+        game.Policy = "Open";
+        player.Until = now.AddDays(1);
+        Assert.False(Eligible());
+        player.Until = null;
+        game.Booking.OwnerId = player.Id;
+        Assert.False(Eligible());
+        game.Booking.OwnerId = "other";
+        game.Booking.Status = "Pending";
+        Assert.False(Eligible());
+        game.Booking.Status = "Confirmed";
+        game.Booking.Start = now;
+        Assert.False(Eligible());
+    }
+
+    [Fact]
     public void Relevance()
     {
         var p = new Player { Sports = "Futsal", Positions = "Pivot", Times = "15" };

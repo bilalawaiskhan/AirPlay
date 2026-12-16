@@ -16,15 +16,24 @@ public partial class Portal
         var w = await db.Weightss.SingleAsync();
         dismissed = await db.Ratings.Where(r => r.PlayerId == id && r.Choice == "Dismiss").Select(r => r.Target).ToListAsync();
         suggestions = players.Where(x => x.Visible && x.Id != id && !x.Suspended()).Select(x => ai.Partner(p, x)).ToList();
-        var joined = seats.Where(x => x.PlayerId == id && x.Status == "Joined").Select(x => x.GameId).ToHashSet();
+        var now = Now;
+        var joined = db.Seats.Where(s => s.PlayerId == id && s.Status == "Joined" && s.GameId != null && !s.Game!.Cancelled);
+        var commitments = await joined.Where(s => s.Game!.Booking.End > now)
+            .Select(s => new { s.Game!.Booking.Start, s.Game.Booking.End }).ToListAsync();
+        var familiar = (await db.Bookings.Where(b => b.OwnerId == id && b.Status == "Completed" && b.End <= now)
+            .Select(b => b.VenueId).Union(joined.Where(s => s.Attendance == "Present" && s.Game!.Booking.End <= now
+                && (s.Game.Booking.Status == "Confirmed" || s.Game.Booking.Status == "Completed"))
+                .Select(s => s.Game!.Booking.VenueId)).ToListAsync()).ToHashSet();
         var my = schedule.Where(x => x.OwnerId == id).ToArray();
-        bool Busy(DateTime start, DateTime end) => my.Any(b => Overlap(b.Start, b.End, start, end)) || games.Any(g => joined.Contains(g.Id) && !g.Cancelled && Overlap(g.Booking.Start, g.Booking.End, start, end));
-        foreach (var g in games.Where(g => !g.Cancelled && !g.Private && g.Policy != "Invite" && g.Booking.Status == "Confirmed" && g.Booking.Start > Now))
+        bool Busy(DateTime start, DateTime end) => my.Any(b => Overlap(b.Start, b.End, start, end)) || commitments.Any(b => Overlap(b.Start, b.End, start, end));
+        var rosters = seats.ToLookup(s => s.GameId);
+        foreach (var g in games)
         {
-            var rows = Members(g.Id, false);
+            var rows = rosters[g.Id].ToArray();
+            if (!Recommendations.Eligible(p, g, rows, now, Busy(g.Booking.Start, g.Booking.End))) continue;
             var count = rows.Count(s => s.Status is "Joined" or "Offered");
-            if (count >= g.Capacity + g.Subs || rows.Any(s => s.PlayerId == id && s.Status is "Joined" or "Waiting" or "Requested" or "Invited" or "Offered") || Busy(g.Booking.Start, g.Booking.End)) continue;
-            suggestions.Add(ai.Match(p, g, sports.First(s => s.Id == g.Booking.SportId).Name, count, books.Any(b => b.OwnerId == id && b.VenueId == g.Booking.VenueId && b.Status == "Completed"), w));
+            suggestions.Add(ai.Match(p, g, sports.First(s => s.Id == g.Booking.SportId).Name, count,
+                familiar.Count == 0 ? null : familiar.Contains(g.Booking.VenueId), w));
         }
         foreach (var v in venues.Where(v => v.Status == "Available" && v.Sport.Active && my.Length < v.Limit))
         {
