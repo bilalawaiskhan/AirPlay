@@ -51,3 +51,6 @@ Release build and 79 unit tests passed. The focused SQL test passed for organize
 
 ## Phase 9 — recommendation feedback
 Release build, 79 unit tests, 38 SQL tests and Edge passed. Verified Helpful, undo, dismissal and restoration in Edge. SQL checks include another user's undo attempt, repeat votes, a hidden profile, private game and unavailable court. No schema changes.
+
+## Phase 9 — ranking evaluation
+Shared the portal top-five selection with a deterministic synthetic fixture. Release build passed with zero warnings, all 80 unit tests passed and the final Edge journey passed. The 38 SQL tests passed before the selection extraction. Median in-memory time was 6.07 ms and p95 was 11.79 ms for 30 samples. See docs/Guide.md for scope, reproduction and remaining real-world evaluation gaps.

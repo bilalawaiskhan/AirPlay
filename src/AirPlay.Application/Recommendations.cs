@@ -10,6 +10,10 @@ public interface IRecommendations
 }
 public class Recommendations : IRecommendations
 {
+    public static IEnumerable<Suggestion> Top(IEnumerable<Suggestion> source, IReadOnlySet<string> dismissed, int perCategory) =>
+        source.Where(s => !dismissed.Contains(s.Key)).GroupBy(s => s.Key[0])
+            .SelectMany(group => group.OrderByDescending(s => s.Score).Take(perCategory));
+
     static string[] Tokens(string csv) => csv.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
     public static bool Common(string a, string b) => Tokens(a).Intersect(Tokens(b), StringComparer.OrdinalIgnoreCase).Any();
     public static bool Preferred(Player p, DateTime local) => (p.Days == "" || Common(p.Days, local.ToString("ddd", System.Globalization.CultureInfo.InvariantCulture))) && (p.Times == "" || Common(p.Times, local.Hour.ToString()));

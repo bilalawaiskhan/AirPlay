@@ -332,7 +332,7 @@ var side = name=="Blue"?blue:green;
 @foreach(var t in teams.Where(t=>t.CaptainId==id&&!t.Archived)){<option value="@t.Id">@t.Name</option>}
 </select></label>
 }
-<div class="grid">@foreach(var a in suggestions.Where(s=>!dismissed.Contains(s.Key)).GroupBy(s=>s.Key[0]).SelectMany(g=>g.OrderByDescending(x=>x.Score).Take(page=="Dashboard"?1:5))){
+<div class="grid">@foreach(var a in Recommendations.Top(suggestions,dismissed,page=="Dashboard"?1:5)){
 <article><small>@(a.Key[0]=='P'?"TEAMMATE":a.Key[0]=='M'?"MATCH":"COURT") · @a.Score% fit</small><h3>@a.Title</h3><p>@a.Why</p>
 <button @onclick="()=>Explore(a)">Explore</button>
 @if(helpful.Contains(a.Key)){<button @onclick='()=>Rate(a.Key,"Undo")'>Undo helpful</button>}

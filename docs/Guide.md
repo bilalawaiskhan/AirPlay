@@ -81,6 +81,12 @@ Eligible public games exclude private, invitation-only, full, cancelled, past, c
 
 Equal-size partitions fix the first player on one side to remove mirrored duplicates. The cost is 1000 times the goalkeeper count gap, 32 times the absolute skill gap and the summed absolute defender, pivot and winger count gaps. For up to ten players at skill levels 1–3, each higher priority outweighs every lower one. Roster order breaks ties. Role counts use declared preferences. The organizer sees side sizes, goalkeeper counts and skill totals after each change. For ten players only 126 distinct five-player splits are evaluated. A leader can override individual assignments. No external inference service, training corpus or personal demographic features are used.
 
+### Reproducing the ranking evaluation
+
+Run `dotnet test tests/AirPlay.UnitTests -c Release --filter FullyQualifiedName~RecommendationEvaluation --logger "console;verbosity=detailed"` with .NET 10. The fixture generates 300 match candidates, 200 teammate candidates and 10 courts with a fixed PKT clock. It removes private games and one dismissed result and checks the leading match, teammate and hour plus the five-per-category limit. Equal scores preserve input order.
+
+After one warm-up, the test times 30 runs of in-memory eligibility filtering, scoring, slot generation and selection using the same ranking code as the portal. It compares each result with the initial list. On 17 December 2026 the local Release suite measured a median of 6.07 ms and a nearest-rank 95th percentile of 11.79 ms. The fixture uses empty court schedules. SQL queries, network latency, rendering and concurrent users are outside this measurement. No fixed timing threshold is enforced. For a relevance study, gather independent student judgments on the first five results per category and report precision separately for new and returning students.
+
 ## Testing and operational limits
 Run dotnet test from the root. Unit tests include domain spoofing, timing, restrictions, ranking, balance, upload rejection and spreadsheet safety. Integration uses a unique LocalDB per run. To reproduce the browser test after running `dotnet build -c Release`, install Node and Edge and run `npm.cmd install --prefix .local playwright-core --ignore-scripts` then `./tests/Browser/Smoke.ps1` in PowerShell at the root. The script starts a loopback Development server, uses a disposable database and stops the server. It creates an untrusted developer certificate if necessary. Test browser contexts ignore local certificate trust.
 
