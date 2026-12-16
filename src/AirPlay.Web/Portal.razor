@@ -31,7 +31,12 @@ else{
 @if(message!=""){<div class="alert" role="status">@message <button @onclick='()=>message=""'>Dismiss</button></div>}
 @if(page!="Dashboard"){<div class="page-title"><small>AIR UNIVERSITY / @(admin?"ADMIN":"STUDENT")</small><h1>@(page)</h1></div>}
 @if(page=="Profile"){
-<p>@seats.Count(r=>r.PlayerId==id&&r.Attendance=="Present") attended · @seats.Count(r=>r.PlayerId==id&&r.Attendance=="Absent") missed · @seats.Count(r=>r.PlayerId==id&&r.Status=="Invited") pending invitations</p>
+@if(stats!=null){
+<section><h2>My match history</h2>
+<p>@stats.Joined joined · @stats.Finished finished · @stats.Organized organized · @stats.Upcoming upcoming</p>
+<p><b>@stats.Rate</b> · @stats.Present present · @stats.Absent absent</p>
+<p>Only present and absent marks count toward attendance. Finished matches count regardless of attendance.</p>
+<p>Preferred positions · @(me.Positions==""?"Not set":me.Positions) · @stats.Invitations pending invitations</p></section>}
 }
 @if(page=="Dashboard"){
 <div class="showcase"><div class="action-shot" aria-hidden="true"><span>AirPlay</span><img src="/save.jpg" alt="" fetchpriority="high"/></div>

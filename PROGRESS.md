@@ -60,3 +60,6 @@ Release build and AttendanceCorrections SQL test passed. Joined participants sup
 
 ## Phase 10 — Record Blue and Green match outcomes and optional notes
 Release build and FinishedScores LocalDB test passed including score corrections, draw, invalid input, ownership and match timing. MatchNotes adds one nullable column. Completion uses the booking end time.
+
+## Phase 10 — Show personal match totals and attendance from full SQL history
+Release build and PersonalStatistics SQL test passed for student isolation, upcoming games, excused marks and cancellations. Statistics count joined seats on valid matches. They do not infer wins.

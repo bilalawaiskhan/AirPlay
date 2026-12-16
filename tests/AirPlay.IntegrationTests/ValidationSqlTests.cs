@@ -74,6 +74,23 @@ public sealed class ValidationSqlTests(ValidationDatabase database) : IClassFixt
     });
 
     [Fact]
+    public Task PersonalStatistics() => Scenario(async (db, b) =>
+    {
+        var g = new Game { Booking = b };
+        var seat = new Seat { Game = g, Player = other, Status = "Joined", Attendance = "Excused" };
+        db.Add(seat); await db.SaveChangesAsync();
+        Assert.Equal(1, (await StudentStats.Read(db, other)).Upcoming);
+        Assert.Equal(0, (await StudentStats.Read(db, owner)).Joined);
+        b.Start = DateTime.UtcNow.AddHours(-2); b.End = b.Start.AddHours(1);
+        await db.SaveChangesAsync();
+        Assert.Equal("No attendance marks", (await StudentStats.Read(db, other)).Rate);
+        seat.Attendance = "Present"; await db.SaveChangesAsync();
+        Assert.Equal("100% attendance", (await StudentStats.Read(db, other)).Rate);
+        g.Cancelled = true; await db.SaveChangesAsync();
+        Assert.Equal(0, (await StudentStats.Read(db, other)).Finished);
+    });
+
+    [Fact]
     public Task FeedbackIsPersonalAndRejectsStaleSuggestions() => Scenario(async (db, b) =>
     {
         other.Department = "CS";
