@@ -66,3 +66,6 @@ Release build and PersonalStatistics SQL test passed for student isolation, upco
 
 ## Phase 10 — Add an administrator overview with SQL metrics and quick actions
 Release build and AdminMetrics SQL test passed including role rejection and no-show denominator. Active means a student account without suspension. Counts are all-time except today and upcoming items. Open cases include all support categories. Chart expansion remains in Phase 11.
+
+## Phase 10 — Add paged administrator account search and student history
+Release build and DirectoryAccess SQL test passed. Admin search covers name, registration, email, department and status. History includes bookings and match seats, with server-side role checks.

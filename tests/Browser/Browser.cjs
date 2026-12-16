@@ -111,7 +111,10 @@ try{
  await click(t,'Support');if(await t.getByText('Only for admin').count())throw Error('Private ticket leaked');
  await click(a,'Support');await a.getByText('Only for admin').waitFor();await rejected(a,'Resolve','a reply');
  await fill(a,'Reply','Reviewed');await click(a,'Resolve');await saved(a);
- await click(a,'Players');await fill(a,'Search players','Player2');await a.getByText('Account',{exact:true}).first().click();
+ await click(a,'Players');await fill(a,'Search players','Player2');await click(a,'Search accounts');
+ await a.getByText('Player2',{exact:true}).first().waitFor();
+ await a.getByText('Account',{exact:true}).first().click();
+ await click(a,'Booking and match history');await a.getByText('Match · Class game',{exact:false}).first().waitFor();
  await fill(a,'Registration correction','xyz');await rejected(a,'Correct','numeric registration');
  await rejected(a,'Suspend','reason and valid end');
  await fill(a,'Reason','Local test restriction');await click(a,'Suspend');await saved(a);

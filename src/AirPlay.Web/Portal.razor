@@ -312,15 +312,30 @@ var side = name=="Blue"?blue:green;
 @if(!Groups().Any()){<p>No @(page=="Inbox"?"pending invitations":"matching groups") yet.</p>}
 }
 @if(page=="Players"){
-<label>Search players<input @bind="query" @bind:event="oninput"/></label>
-<div class="grid">@foreach(var p in players.Where(p=>Fits(p.Name+p.Department+p.Positions+p.Sports+p.Skill+p.Days+p.Times))){
+@if(admin){
+<label>Search players<input @bind="query" placeholder="Name, email or registration"/></label>
+<label>Department filter<input @bind="directoryDepartment"/></label>
+<label>Account status<select @bind="directoryStatus"><option value="">All accounts</option><option>Active</option><option>Suspended</option></select></label>
+<button @onclick="()=>SearchAccounts(0)">Search accounts</button>
+@if(directoryPage>0){<button @onclick="()=>SearchAccounts(directoryPage-1)">Previous accounts</button>}
+@if(directory?.Count>25){<button @onclick="()=>SearchAccounts(directoryPage+1)">Next accounts</button>}
+@if(directory?.Count==0){<p>No matching accounts.</p>}
+}else{<label>Search players<input @bind="query" @bind:event="oninput"/></label>}
+<div class="grid">@foreach(var p in admin?(directory??players).Where(x=>x.Id!=id).Take(25):players.Where(p=>Fits(p.Name+p.Department+p.Positions+p.Sports+p.Skill+p.Days+p.Times))){
 <article>@if(p.Photo!=""&&Validation.Image(p.Photo)){<img src="@p.Photo" alt=""/>}<h2>@p.Name</h2><p>@p.Department · @p.Positions · Skill @p.Skill</p><p>@p.Bio</p><p>@p.Sports · @p.Days @p.Times</p>
 @if(p.Id!=id&&p.Visible){
 @foreach(var group in Owned()){<button @onclick='()=>Respond(group,p.Id,"Invite")'>Invite to @group.Title</button>}
 }
 @if(admin){
 <details><summary>Account</summary><p>@p.Email · @p.Registration</p>
-<p>@p.Restriction @p.Until</p>
+<p>@(p.Suspended()?"Suspended until "+When(p.Until!.Value):"Active") · @p.Restriction</p>
+<button @onclick="()=>ShowHistory(p.Id,0)">Booking and match history</button>
+@if(historyUser==p.Id){
+@if(history.Count==0){<p>No records.</p>}
+@foreach(var entry in history.Take(10)){<p>@When(entry.Start) · @entry.Title · @entry.Status</p>}
+@if(historyPage>0){<button @onclick="()=>ShowHistory(p.Id,historyPage-1)">Newer records</button>}
+@if(history.Count>10){<button @onclick="()=>ShowHistory(p.Id,historyPage+1)">Older records</button>}
+}
 <label>Registration correction<input @bind="ForAccount(p.Id).Registration"/></label><button @onclick='()=>Account(p.Id,"Correct")'>Correct</button>
 <label>Reason<input @bind="ForAccount(p.Id).Reason"/></label><label>Until<input type="datetime-local" @bind="ForAccount(p.Id).Until"/></label>
 <button @onclick='()=>Account(p.Id,"Suspend")'>Suspend</button><button @onclick='()=>Account(p.Id,"Reactivate")'>Reactivate</button></details>}

@@ -114,6 +114,20 @@ public sealed class ValidationSqlTests(ValidationDatabase database) : IClassFixt
     });
 
     [Fact]
+    public Task DirectoryAccess() => Scenario(async (db, b) =>
+    {
+        await MakeAdmin(db);
+        owner.Department = "CS";
+        db.Seats.Add(new Seat { Game = new Game { Booking = b, Title = "Game" }, Player = other, Status = "Joined" });
+        await db.SaveChangesAsync();
+        await Assert.ThrowsAsync<Refused>(() => StudentDirectory.History(db, other, owner.Id, 0));
+        Assert.Single(await StudentDirectory.Search(db, admin, "", "CS", "Active", 0));
+        Assert.Empty(await StudentDirectory.Search(db, admin, "", "CS", "Suspended", 0));
+        Assert.Contains("Booking", Assert.Single(await StudentDirectory.History(db, admin, owner.Id, 0)).Title);
+        Assert.Contains("Match", Assert.Single(await StudentDirectory.History(db, admin, other.Id, 0)).Title);
+    });
+
+    [Fact]
     public Task FeedbackIsPersonalAndRejectsStaleSuggestions() => Scenario(async (db, b) =>
     {
         other.Department = "CS";

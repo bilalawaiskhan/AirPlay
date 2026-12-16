@@ -23,12 +23,34 @@ public partial class Portal
     AccountForm ForAccount(string key) => accounts.TryGetValue(key, out var form) ? form : accounts[key] = new();
     List<Ticket> tickets = [];
     List<Audit> audits = [];
+    string directoryDepartment = "", directoryStatus = "", historyUser = "";
+    int directoryPage, historyPage;
+    List<Player>? directory;
+    List<StudentDirectory.Entry> history = [];
+    async Task SearchAccounts(int pageNumber)
+    {
+        directoryPage = pageNumber;
+        historyUser = "";
+        await Refresh();
+    }
+    async Task ShowHistory(string user, int pageNumber)
+    {
+        historyUser = user;
+        historyPage = pageNumber;
+        history = [];
+        await Refresh();
+    }
     AdminOverview? overview;
     StudentStats? stats;
     async Task LoadExtras(Store db)
     {
         stats = admin ? null : await StudentStats.Read(db, me!);
         overview = admin ? await AdminOverview.Read(db, me!) : null;
+        if (admin && page == "Players")
+        {
+            directory = await StudentDirectory.Search(db, me!, query.Trim(), directoryDepartment.Trim(), directoryStatus, directoryPage);
+            if (historyUser != "") history = await StudentDirectory.History(db, me!, historyUser, historyPage);
+        }
         tickets = await db.Tickets.Where(t => admin || t.AuthorId == id).OrderByDescending(t => t.Id).Take(100).ToListAsync();
         audits = admin ? await db.Audits.Include(a => a.Actor).OrderByDescending(a => a.Id).Take(200).ToListAsync() : [];
         await LoadReports(db);
