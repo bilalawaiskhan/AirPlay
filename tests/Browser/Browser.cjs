@@ -70,6 +70,15 @@ try{
  const t=await open('Player2');await fill(t,'Department','CS');await fill(t,'Degree','BS');await fill(t,'Semester','2');await click(t,'Save profile');await saved(t);
  await click(t,'Recommendations');
  await t.locator('article').filter({hasText:'Demo court'}).first().waitFor();
+ const courtCard=t.locator('article').filter({hasText:'Demo court'}).first();
+ const courtTitle=await courtCard.locator('h3').innerText();
+ await courtCard.getByRole('button',{name:'Helpful',exact:true}).click();await saved(t);
+ await courtCard.getByRole('button',{name:'Undo helpful'}).click();await saved(t);
+ await courtCard.getByRole('button',{name:'Dismiss',exact:true}).click();await saved(t);
+ await t.getByText('Dismissed suggestions',{exact:true}).click();
+ await t.locator('details p').filter({hasText:courtTitle}).getByRole('button',{name:'Restore'}).click();await saved(t);
+ await t.locator('article h3').filter({hasText:courtTitle}).waitFor();
+ console.log('Helpful, undo, dismissal and restoration passed');
  if(await t.locator('article').filter({hasText:'Class game'}).count())throw Error('Private match recommended');
  await click(t,'Matches');if(await t.getByText('Class game').count())throw Error('Private match leaked');
  await click(s,'Matches');await s.getByText('Invite player',{exact:true}).click();await click(s,'Player2');await saved(s);

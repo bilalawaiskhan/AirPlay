@@ -10,12 +10,15 @@ public partial class Portal
     [Microsoft.AspNetCore.Components.Inject] IRecommendations ai { get; set; } = null!;
     int suggestedTeam;
     List<Suggestion> suggestions = [];
-    List<string> dismissed = [];
+    HashSet<string> dismissed = [], helpful = [];
     async Task Recommend(Store db)
     {
         var p = me!;
         var w = await db.Weightss.SingleAsync();
-        dismissed = await db.Ratings.Where(r => r.PlayerId == id && r.Choice == "Dismiss").Select(r => r.Target).ToListAsync();
+        var feedback = await db.Ratings.Where(r => r.PlayerId == id)
+            .GroupBy(r => r.Target).Select(g => g.OrderByDescending(r => r.Id).First()).ToListAsync();
+        dismissed = feedback.Where(r => r.Choice == "Dismiss").Select(r => r.Target).ToHashSet();
+        helpful = feedback.Where(r => r.Choice == "Helpful").Select(r => r.Target).ToHashSet();
         var now = Now;
         var candidates = players.Where(x => x.Visible && x.Department != "" && x.Id != id && !x.Suspended()).ToArray();
         var shared = await Participation.WithTeammates(db, p, candidates.Select(x => x.Id).ToArray(), now);
@@ -56,7 +59,11 @@ public partial class Portal
         }
         else { mine = false; Go(a.Key[0] == 'P' ? "Players" : "Matches"); query = a.Title.Split(" / ")[0]; }
     }
-    Task Rate(string key, string choice) => Change("Feedback", key, (db, p) => { Require(choice is "Dismiss" or "Helpful" && suggestions.Any(s => s.Key == key), "Choose a current suggestion."); db.Ratings.Add(new() { PlayerId = id, Target = key, Choice = choice }); return Task.CompletedTask; });
+    Task Rate(string key, string choice) => Change("Feedback", key, (db, p) =>
+    {
+        Require(suggestions.Any(s => s.Key == key), "Choose a current suggestion.");
+        return RecommendationFeedback.Save(db, p, key, choice, suggestedTeam);
+    });
     Task Balance(int key) => Change("Balance", key.ToString(), (db, p) => TeamFormation.Apply(db, p, key, ai));
     Task Switch(int gameId, int key) => Change("Side", key.ToString(), (db, p) => TeamFormation.Apply(db, p, gameId, ai, key));
 

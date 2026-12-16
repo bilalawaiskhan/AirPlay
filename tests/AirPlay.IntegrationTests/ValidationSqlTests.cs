@@ -35,6 +35,33 @@ public sealed class ValidationSqlTests(ValidationDatabase database) : IClassFixt
     }
 
     [Fact]
+    public Task FeedbackIsPersonalAndRejectsStaleSuggestions() => Scenario(async (db, b) =>
+    {
+        other.Department = "CS";
+        var game = new Game { Booking = b };
+        db.Add(game);
+        await db.SaveChangesAsync();
+        async Task Rate(Player p, string key, string choice)
+        {
+            await RecommendationFeedback.Save(db, p, key, choice);
+            await db.SaveChangesAsync();
+        }
+        var player = "P" + other.Id;
+        await Rate(owner, player, "Helpful");
+        await Assert.ThrowsAsync<Refused>(() => Rate(owner, player, "Helpful"));
+        await Rate(owner, player, "Dismiss");
+        await Assert.ThrowsAsync<Refused>(() => Rate(admin, player, "Undo"));
+        await Rate(owner, player, "Undo");
+        other.Visible = false;
+        game.Private = true;
+        await db.SaveChangesAsync();
+        await Assert.ThrowsAsync<Refused>(() => Rate(owner, player, "Helpful"));
+        await Assert.ThrowsAsync<Refused>(() => Rate(other, "M" + game.Id, "Dismiss"));
+        await Assert.ThrowsAsync<Refused>(() => Rate(other, $"S{venue.Id}/{b.Start.Ticks}", "Helpful"));
+        Assert.Equal(3, await db.Ratings.CountAsync());
+    });
+
+    [Fact]
     public Task OnlyOrganizerCanChangeEligibleStartingSides() => Scenario(async (db, b) =>
     {
         var game = new Game { Booking = b };

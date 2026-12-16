@@ -48,3 +48,6 @@ Release build, 78 unit tests, 36 LocalDB tests and Edge passed. Verified captain
 
 ## Phase 9 — team balancing
 Release build and 79 unit tests passed. The focused SQL test passed for organizer scope, substitutes, side changes and booking cancellation. Edge verified balance explanations. Ten-player tests exercise the five-a-side split. Manual overrides can leave unequal sides and display a warning.
+
+## Phase 9 — recommendation feedback
+Release build, 79 unit tests, 38 SQL tests and Edge passed. Verified Helpful, undo, dismissal and restoration in Edge. SQL checks include another user's undo attempt, repeat votes, a hidden profile, private game and unavailable court. No schema changes.

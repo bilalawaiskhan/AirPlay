@@ -334,9 +334,20 @@ var side = name=="Blue"?blue:green;
 }
 <div class="grid">@foreach(var a in suggestions.Where(s=>!dismissed.Contains(s.Key)).GroupBy(s=>s.Key[0]).SelectMany(g=>g.OrderByDescending(x=>x.Score).Take(page=="Dashboard"?1:5))){
 <article><small>@(a.Key[0]=='P'?"TEAMMATE":a.Key[0]=='M'?"MATCH":"COURT") · @a.Score% fit</small><h3>@a.Title</h3><p>@a.Why</p>
-<button @onclick="()=>Explore(a)">Explore</button><button @onclick='()=>Rate(a.Key,"Helpful")'>Helpful</button><button @onclick='()=>Rate(a.Key,"Dismiss")'>Dismiss</button></article>
+<button @onclick="()=>Explore(a)">Explore</button>
+@if(helpful.Contains(a.Key)){<button @onclick='()=>Rate(a.Key,"Undo")'>Undo helpful</button>}
+else{<button @onclick='()=>Rate(a.Key,"Helpful")'>Helpful</button>}
+<button @onclick='()=>Rate(a.Key,"Dismiss")'>Dismiss</button></article>
 }</div>
-@if(suggestions.All(s=>dismissed.Contains(s.Key))){<p>No eligible suggestions yet. Update your profile or check back later.</p>}}
+@if(suggestions.All(s=>dismissed.Contains(s.Key))){<p>No eligible suggestions yet. Update your profile or check back later.</p>}
+@if(page=="Recommendations"&&suggestions.Any(s=>dismissed.Contains(s.Key))){
+<details><summary>Dismissed suggestions</summary>
+@foreach(var hidden in suggestions.Where(s=>dismissed.Contains(s.Key))){
+<p>@hidden.Title <button @onclick='()=>Rate(hidden.Key,"Undo")'>Restore</button></p>
+}
+</details>
+}
+}
 
 @if(page=="Support"){
 @if(!admin){

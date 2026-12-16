@@ -18,7 +18,7 @@ public static class Reservations
         await ValidateAndSave(db, actor, booking.VenueId, start, booking.Purpose, booking, booking.TeamId, true);
     }
 
-    static async Task ValidateAndSave(Store db, Player owner, int venueId, DateTime start, string purpose, Booking? old, int? team, bool requestOnly)
+    internal static async Task<(Venue Venue, DateTime Now, DateTime End)> CheckSlot(Store db, Player owner, int venueId, DateTime start, string purpose, Booking? old, int? team)
     {
         var v = await db.Venues.Include(x => x.Sport).SingleOrDefaultAsync(x => x.Id == venueId)
             ?? throw new Refused("Choose an existing facility.");
@@ -36,6 +36,13 @@ public static class Reservations
         Require(await active.CountAsync(b => b.OwnerId == owner.Id && b.End > now) < v.Limit && await active.CountAsync(b => b.OwnerId == owner.Id && b.Start >= day && b.Start < day.AddDays(1)) < v.Daily, "Active or daily booking limit reached.");
         if (team != null) Require(await db.Teams.AnyAsync(t => t.Id == team && t.CaptainId == owner.Id && !t.Archived && t.SportId == v.SportId));
         Require(team == null ? purpose is "Public match" or "Private match" or "Practice" : purpose == "Team", "Choose a valid purpose and team.");
+        return (v, now, end);
+    }
+
+    static async Task ValidateAndSave(Store db, Player owner, int venueId, DateTime start, string purpose, Booking? old, int? team, bool requestOnly)
+    {
+        var (v, now, end) = await CheckSlot(db, owner, venueId, start, purpose, old, team);
+        int except = old?.Id ?? 0;
         var b = old ?? new Booking { OwnerId = owner.Id, VenueId = v.Id, SportId = v.SportId, Purpose = purpose, TeamId = team, Status = v.Approval ? "Pending" : "Confirmed" };
         if (old == null) db.Add(b);
         else
