@@ -3,6 +3,21 @@ using Xunit;
 public class Ranking
 {
     [Fact]
+    public void SharedAttendanceRequiresEvidenceAndPreservesColdStart()
+    {
+        var ai = new Recommendations();
+        var player = new Player { Sports = "Futsal" };
+        Suggestion Score(int present, int marked) => ai.Partner(player, player, new(present, marked));
+        Assert.Equal(50, Score(0, 0).Score);
+        Assert.Equal(Score(0, 0), Score(0, 2));
+        Assert.Contains("Played together", Score(1, 2).Why);
+        Assert.DoesNotContain("Consistent", Score(2, 2).Why);
+        Assert.Contains("Consistent", Score(3, 4).Why);
+        Assert.True(Score(3, 4).Score > Score(1, 2).Score);
+        Assert.True(Score(1, 2).Score > Score(1, 4).Score);
+    }
+
+    [Fact]
     public void UnknownPreferencesAndDisabledWeightsDoNotClaimMatches()
     {
         var ai = new Recommendations();

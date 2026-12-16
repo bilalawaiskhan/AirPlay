@@ -1,10 +1,11 @@
 ﻿namespace AirPlay;
 
 public record Suggestion(string Key, string Title, int Score, string Why);
+public readonly record struct SharedHistory(int Present, int Marked);
 public interface IRecommendations
 {
     Suggestion Match(Player p, Game game, string sport, int filled, bool? history, Weights w);
-    Suggestion Partner(Player p, Player other);
+    Suggestion Partner(Player p, Player other, SharedHistory shared = default);
     string[] Balance(Player[] players);
 }
 public class Recommendations : IRecommendations
@@ -31,10 +32,12 @@ public class Recommendations : IRecommendations
     (w.Position, p.Positions == "" || g.Positions == "" ? null : Common(p.Positions, g.Positions), "Position requested"),
     (w.Skill, p.Skill == g.Skill, "Similar skill"),
     (w.History, history, "Familiar venue"), (w.Space, filled * 2 >= g.Required, "Filling up"));
-    public Suggestion Partner(Player p, Player other) => Score("P" + other.Id, other.Name,
+    public Suggestion Partner(Player p, Player other, SharedHistory shared = default) => Score("P" + other.Id, other.Name,
     (30, Common(p.Sports, other.Sports), "Shared sport"),
     (20, p.Positions != "" && other.Positions != "" && !Common(p.Positions, other.Positions), "Complementary roles"),
-    (20, p.Skill == other.Skill, "Similar skill"), (15, Common(p.Days, other.Days), "Shared days"), (15, Common(p.Times, other.Times), "Shared hours"));
+    (20, p.Skill == other.Skill, "Similar skill"), (15, Common(p.Days, other.Days), "Shared days"), (15, Common(p.Times, other.Times), "Shared hours"),
+    (10, shared.Present > 0 ? true : null, "Played together"),
+    (10, shared.Marked >= 3 ? shared.Present * 4 >= shared.Marked * 3 : null, "Consistent attendance in shared matches"));
     public string[] Balance(Player[] players)
     {
         Rules.Require(players.Length is >= 2 and <= 10 && players.Length % 2 == 0, "Select an even roster of 2–10 players.");

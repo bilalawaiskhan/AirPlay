@@ -15,8 +15,10 @@ public partial class Portal
         var p = me!;
         var w = await db.Weightss.SingleAsync();
         dismissed = await db.Ratings.Where(r => r.PlayerId == id && r.Choice == "Dismiss").Select(r => r.Target).ToListAsync();
-        suggestions = players.Where(x => x.Visible && x.Id != id && !x.Suspended()).Select(x => ai.Partner(p, x)).ToList();
         var now = Now;
+        var candidates = players.Where(x => x.Visible && x.Department != "" && x.Id != id && !x.Suspended()).ToArray();
+        var shared = await Participation.WithTeammates(db, p, candidates.Select(x => x.Id).ToArray(), now);
+        suggestions = candidates.Select(x => ai.Partner(p, x, shared.GetValueOrDefault(x.Id))).ToList();
         var joined = db.Seats.Where(s => s.PlayerId == id && s.Status == "Joined" && s.GameId != null && !s.Game!.Cancelled);
         var commitments = await joined.Where(s => s.Game!.Booking.End > now)
             .Select(s => new { s.Game!.Booking.Start, s.Game.Booking.End }).ToListAsync();

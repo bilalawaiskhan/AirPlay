@@ -39,3 +39,6 @@ Adapted the linked flight-booking layout to AirPlay with original goalkeeper and
 
 ## Phase 9 follow-up — match ranking
 Release build passed on .NET 10.0.405 with 75 unit and 35 LocalDB tests. Match scoring now omits unknown and disabled signals, includes attended venues and checks joined conflicts beyond the browsing limit. Added a private-match browser assertion. The first Edge run stopped during Node startup under memory pressure, before the assertion ran. No accuracy study.
+
+## Phase 9 follow-up — teammate history
+Added shared participation and attendance scoring with a three-mark minimum for consistency. Release build passed with zero warnings, 76 unit tests and 36 SQL integration tests passed on fresh LocalDB schemas. The Edge retry passed including the private-match recommendation assertion and mobile overflow check. No existing database was reset. The 75% threshold remains unevaluated with real students. Recommendation latency at campus scale is unmeasured.

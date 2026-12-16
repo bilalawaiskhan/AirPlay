@@ -34,6 +34,41 @@ public sealed class ValidationSqlTests(ValidationDatabase database) : IClassFixt
         await check(db, b);
     }
 
+    [Fact]
+    public Task SharedHistoryRequiresAttendanceAndVisibleActivePlayers() => Scenario(async (db, b) =>
+    {
+        var now = DateTime.UtcNow;
+        b.Start = now.AddHours(-2);
+        b.End = now.AddHours(-1);
+        var game = new Game { Booking = b, Private = true };
+        other.Department = "CS";
+        var mine = new Seat { Game = game, Player = owner, Status = "Joined", Attendance = "Present" };
+        var theirs = new Seat { Game = game, Player = other, Status = "Joined", Attendance = "Present" };
+        db.AddRange(mine, theirs);
+        async Task<Dictionary<string, SharedHistory>> Read()
+        {
+            await db.SaveChangesAsync();
+            return await Participation.WithTeammates(db, owner, [owner.Id, other.Id], now);
+        }
+        Assert.Equal(new SharedHistory(1, 1), Assert.Single(await Read()).Value);
+        theirs.Attendance = "Absent";
+        Assert.Equal(new SharedHistory(0, 1), Assert.Single(await Read()).Value);
+        theirs.Attendance = "";
+        Assert.Empty(await Read());
+        theirs.Attendance = "Present";
+        mine.Attendance = "Absent";
+        Assert.Empty(await Read());
+        mine.Attendance = "Present";
+        other.Visible = false;
+        Assert.Empty(await Read());
+        other.Visible = true;
+        other.Until = now.AddDays(1);
+        Assert.Empty(await Read());
+        other.Until = null;
+        game.Cancelled = true;
+        Assert.Empty(await Read());
+    });
+
     [Theory]
     [InlineData("Pending", "Confirmed", true, false)]
     [InlineData("Pending", "Rejected", true, false)]
