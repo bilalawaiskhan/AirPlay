@@ -34,7 +34,7 @@ try{
    await click(p,'Dismiss');
    console.log('Rejected:',msg);
  };
- const a=await open('Admin');console.log('Admin dashboard');await capture(a,'desktop');
+ const a=await open('Admin');await a.getByText('Campus overview',{exact:true}).waitFor();console.log('Admin dashboard');await capture(a,'desktop');
  await click(a,'Facilities');await a.locator('main summary').first().click();
  await rejected(a,'Save facility','facility name');
  await fill(a,'Name','Demo court');

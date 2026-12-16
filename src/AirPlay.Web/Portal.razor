@@ -38,7 +38,21 @@ else{
 <p>Only present and absent marks count toward attendance. Finished matches count regardless of attendance.</p>
 <p>Preferred positions · @(me.Positions==""?"Not set":me.Positions) · @stats.Invitations pending invitations</p></section>}
 }
-@if(page=="Dashboard"){
+@if(page=="Dashboard"&&admin&&overview is { } metrics){
+<div class="intro-block"><small>ADMINISTRATION · @Today.ToString("dd MMM yyyy") · PKT</small><h1>Campus overview</h1></div>
+<div class="grid">
+<article><h2>@metrics.Today bookings today</h2><p>@metrics.Pending awaiting approval</p><button @onclick='()=>Go("Bookings")'>Review bookings</button></article>
+<article><h2>@metrics.Active active students</h2><p>@metrics.Students registered students</p><button @onclick='()=>Go("Players")'>Manage students</button></article>
+<article><h2>@venues.Count(v=>v.Status=="Available"&&v.Sport.Active) available facilities</h2><p>@venues.Count facilities in total</p><button @onclick='()=>Go("Facilities")'>Add or block a facility</button></article>
+<article><h2>@metrics.Upcoming upcoming matches</h2><p>@metrics.Finished finished</p><button @onclick='()=>Go("Matches")'>Review matches</button></article>
+<article><h2>@metrics.Complaints open cases</h2><p>Includes cases in review</p><button @onclick='()=>Go("Support")'>Review cases</button></article>
+<article><h2>Booking outcomes</h2><p>@metrics.Confirmed confirmed · @metrics.Cancelled cancelled</p>
+<p>No-show rate · @metrics.NoShowRate (@metrics.NoShows no-shows, @metrics.Completed completed)</p><button @onclick='()=>Go("Reports")'>Review reports</button></article>
+</div>
+<button @onclick='()=>Go("Announcements")'>Publish announcement</button>
+<button @onclick='()=>Go("Audit")'>Activity log</button>
+}
+@if(page=="Dashboard"&&!admin){
 <div class="showcase"><div class="action-shot" aria-hidden="true"><span>AirPlay</span><img src="/save.jpg" alt="" fetchpriority="high"/></div>
 <div class="intro"><h1>@(admin?"Manage courts.":"Book your court.")<br/>@(admin?"Plan the week.":"Find your five.")</h1>
 <p>Welcome, @me.Name.Split(' ')[0]. You have @books.Count(b=>b.Active()&&b.End>Now) active reservations and @seats.Count(r=>r.PlayerId==id&&r.Status=="Invited") pending invitations.</p></div>
@@ -334,7 +348,7 @@ var side = name=="Blue"?blue:green;
 @if(admin&&page=="Announcements"){<button @onclick="()=>Withdraw(a.Id)">Withdraw</button>}</section>}
 }
 
-@if(page is "Dashboard" or "Recommendations"){
+@if(page=="Dashboard"&&!admin||page=="Recommendations"){
 <h2>Recommended for you</h2>
 @if(teams.Any(t=>t.CaptainId==id&&!t.Archived)){
 <label>Court times for<select @bind="suggestedTeam" @bind:after="Refresh">

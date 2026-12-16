@@ -90,6 +90,29 @@ public sealed class ValidationSqlTests(ValidationDatabase database) : IClassFixt
         Assert.Equal(0, (await StudentStats.Read(db, other)).Finished);
     });
 
+    async Task MakeAdmin(Store db)
+    {
+        var role = new Microsoft.AspNetCore.Identity.IdentityRole("Administrator");
+        db.Roles.Add(role);
+        db.UserRoles.Add(new() { UserId = admin.Id, RoleId = role.Id });
+        await db.SaveChangesAsync();
+    }
+
+    [Fact]
+    public Task AdminMetrics() => Scenario(async (db, b) =>
+    {
+        await Assert.ThrowsAsync<Refused>(() => AdminOverview.Read(db, owner));
+        await MakeAdmin(db);
+        db.Games.Add(new Game { Booking = b });
+        await db.SaveChangesAsync();
+        var metrics = await AdminOverview.Read(db, admin);
+        Assert.Equal(1, metrics.Confirmed);
+        Assert.Equal(1, metrics.Upcoming);
+        Assert.Equal("No outcomes yet", metrics.NoShowRate);
+        b.Status = "No-show"; await db.SaveChangesAsync();
+        Assert.Equal("100%", (await AdminOverview.Read(db, admin)).NoShowRate);
+    });
+
     [Fact]
     public Task FeedbackIsPersonalAndRejectsStaleSuggestions() => Scenario(async (db, b) =>
     {

@@ -63,3 +63,6 @@ Release build and FinishedScores LocalDB test passed including score corrections
 
 ## Phase 10 — Show personal match totals and attendance from full SQL history
 Release build and PersonalStatistics SQL test passed for student isolation, upcoming games, excused marks and cancellations. Statistics count joined seats on valid matches. They do not infer wins.
+
+## Phase 10 — Add an administrator overview with SQL metrics and quick actions
+Release build and AdminMetrics SQL test passed including role rejection and no-show denominator. Active means a student account without suspension. Counts are all-time except today and upcoming items. Open cases include all support categories. Chart expansion remains in Phase 11.
