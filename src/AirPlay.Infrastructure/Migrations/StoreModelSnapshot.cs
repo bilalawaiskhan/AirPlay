@@ -755,6 +755,9 @@ namespace AirPlay.Infrastructure.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<string>("AssignedToId")
+                        .HasColumnType("nvarchar(450)");
+
                     b.Property<string>("AuthorId")
                         .IsRequired()
                         .HasColumnType("nvarchar(450)");
@@ -769,6 +772,9 @@ namespace AirPlay.Infrastructure.Migrations
                     b.Property<string>("Kind")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("ResolvedAt")
+                        .HasColumnType("datetime2");
 
                     b.Property<string>("Response")
                         .IsRequired()
@@ -786,6 +792,8 @@ namespace AirPlay.Infrastructure.Migrations
                         .HasColumnType("datetime2");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("AssignedToId");
 
                     b.HasIndex("AuthorId");
 
@@ -1212,11 +1220,18 @@ namespace AirPlay.Infrastructure.Migrations
 
             modelBuilder.Entity("AirPlay.Ticket", b =>
                 {
+                    b.HasOne("AirPlay.Player", "AssignedTo")
+                        .WithMany()
+                        .HasForeignKey("AssignedToId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
                     b.HasOne("AirPlay.Player", "Author")
                         .WithMany()
                         .HasForeignKey("AuthorId")
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
+
+                    b.Navigation("AssignedTo");
 
                     b.Navigation("Author");
                 });

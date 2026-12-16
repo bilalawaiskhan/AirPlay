@@ -395,9 +395,19 @@ else{<button @onclick='()=>Rate(a.Key,"Helpful")'>Helpful</button>}
 @if(!admin){
 <section><label>Category<select @bind="category"><option>Feedback</option><option>Complaint</option><option>Facility issue</option><option>Player report</option></select></label>
 <label>Subject or reference<input @bind="subject"/></label><label>Details<textarea @bind="description"></textarea></label><button @onclick="Submit">Submit privately</button></section>}
+<label>Case status<select @bind="caseStatus" @bind:after="()=>LoadCases(0)">
+<option value="">All cases</option><option>Open</option><option>In review</option><option>Resolved</option><option>Dismissed</option>
+</select></label>
+@if(casePage>0){<button @onclick="()=>LoadCases(casePage-1)">Previous cases</button>}
+@if(tickets.Count>20){<button @onclick="()=>LoadCases(casePage+1)">Next cases</button>}
 @if(tickets.Count==0){<p>No cases yet.</p>}
-@foreach(var t in tickets){<section><small>#@t.Id @t.Kind · @t.Status · @When(t.Created)</small><h3>@t.Subject</h3><p>@t.Body</p><p>@t.Response</p>
-@if(admin){<label>Reply<input @bind:get='replies.GetValueOrDefault(t.Id,"")' @bind:set='value=>replies[t.Id]=value??""'/></label><button @onclick='()=>Review(t.Id,"In review")'>In review</button><button @onclick='()=>Review(t.Id,"Resolved")'>Resolve</button><button @onclick='()=>Review(t.Id,"Dismissed")'>Dismiss case</button>}</section>}
+@foreach(var t in tickets.Take(20)){<section @key="t.Id"><small>#@t.Id @t.Kind · @t.Status · @When(t.Created)</small><h3>@t.Subject</h3><p>@t.Body</p><p>@t.Response</p>
+@if(admin){<p>Reporter · @t.Author.Name · Assigned to @(t.AssignedTo?.Name??"no one")</p>}
+@if(t.ResolvedAt is DateTime closed){<p>Closed @When(closed)</p>}
+@if(admin&&t.AuthorId!=id&&t.Status is "Open" or "In review"){
+<label>Reply<input @bind:get='replies.GetValueOrDefault(t.Id,"")' @bind:set='value=>replies[t.Id]=value??""'/></label>
+<button @onclick='()=>Review(t.Id,"In review")'>In review</button><button @onclick='()=>Review(t.Id,"Resolved")'>Resolve</button><button @onclick='()=>Review(t.Id,"Dismissed")'>Dismiss case</button>}
+</section>}
 }
 @if(admin&&page=="Audit"){
 <label>Filter<input @bind="query" @bind:event="oninput"/></label>

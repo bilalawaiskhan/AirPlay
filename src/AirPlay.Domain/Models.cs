@@ -213,6 +213,9 @@ public class Ticket
     public string Body { get; set; } = "";
     public string Subject { get; set; } = "";
     public string Response { get; set; } = "";
+    public string? AssignedToId { get; set; }
+    public Player? AssignedTo { get; set; }
+    public DateTime? ResolvedAt { get; set; }
     public string Status { get; set; } = "Open";
 }
 public class Audit

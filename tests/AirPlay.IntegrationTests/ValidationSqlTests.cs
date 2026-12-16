@@ -145,6 +145,24 @@ public sealed class ValidationSqlTests(ValidationDatabase database) : IClassFixt
     });
 
     [Fact]
+    public Task CaseLifecycle() => Scenario(async (db, b) =>
+    {
+        await MakeAdmin(db);
+        var ticket = new Ticket { Author = owner, Body = "Private" };
+        db.Add(ticket); await db.SaveChangesAsync();
+        Task Review(Player p, string state) => Cases.Review(db, p, ticket.Id, state, "Response");
+        await Assert.ThrowsAsync<Refused>(() => Review(other, "Resolved"));
+        await Review(admin, "In review");
+        Assert.Equal(admin.Id, ticket.AssignedToId);
+        Assert.Null(ticket.ResolvedAt);
+        await Review(admin, "Resolved");
+        await db.SaveChangesAsync();
+        Assert.NotNull(ticket.ResolvedAt);
+        Assert.Equal(2, await db.Notices.CountAsync(n => n.PlayerId == owner.Id));
+        await Assert.ThrowsAsync<Refused>(() => Review(admin, "Dismissed"));
+    });
+
+    [Fact]
     public Task FeedbackIsPersonalAndRejectsStaleSuggestions() => Scenario(async (db, b) =>
     {
         other.Department = "CS";

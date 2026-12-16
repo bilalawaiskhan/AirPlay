@@ -110,7 +110,11 @@ try{
  await fill(s,'Details','Only for admin');await click(s,'Submit privately');await saved(s);
  await click(t,'Support');if(await t.getByText('Only for admin').count())throw Error('Private ticket leaked');
  await click(a,'Support');await a.getByText('Only for admin').waitFor();await rejected(a,'Resolve','a reply');
+ await fill(a,'Reply','Investigating');await click(a,'In review');await saved(a);
+ await a.getByText('Assigned to Admin',{exact:false}).waitFor();
  await fill(a,'Reply','Reviewed');await click(a,'Resolve');await saved(a);
+ await s.getByText('Reviewed',{exact:true}).waitFor({timeout:20000});
+ if(await a.getByRole('button',{name:'Resolve',exact:true}).count())throw Error('Closed complaint is editable');
  await click(a,'Players');await fill(a,'Search players','Player2');await click(a,'Search accounts');
  await a.getByText('Player2',{exact:true}).first().waitFor();
  await a.getByText('Account',{exact:true}).first().click();

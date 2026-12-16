@@ -22,6 +22,9 @@ public partial class Portal
     readonly Dictionary<int, string> replies = [];
     AccountForm ForAccount(string key) => accounts.TryGetValue(key, out var form) ? form : accounts[key] = new();
     List<Ticket> tickets = [];
+    int casePage;
+    string caseStatus = "";
+    Task LoadCases(int number) { casePage = number; return Refresh(); }
     List<Audit> audits = [];
     string directoryDepartment = "", directoryStatus = "", historyUser = "";
     int directoryPage, historyPage;
@@ -51,7 +54,11 @@ public partial class Portal
             directory = await StudentDirectory.Search(db, me!, query.Trim(), directoryDepartment.Trim(), directoryStatus, directoryPage);
             if (historyUser != "") history = await StudentDirectory.History(db, me!, historyUser, historyPage);
         }
-        tickets = await db.Tickets.Where(t => admin || t.AuthorId == id).OrderByDescending(t => t.Id).Take(100).ToListAsync();
+        var cases = db.Tickets.Where(t => admin || t.AuthorId == id);
+        if (caseStatus != "") cases = cases.Where(t => t.Status == caseStatus);
+        if (admin) cases = cases.Include(t => t.Author).Include(t => t.AssignedTo);
+        tickets = await cases.OrderByDescending(t => t.Status == "Open" || t.Status == "In review")
+            .ThenByDescending(t => t.Id).Skip(casePage * 20).Take(21).ToListAsync();
         audits = admin ? await db.Audits.Include(a => a.Actor).OrderByDescending(a => a.Id).Take(200).ToListAsync() : [];
         await LoadReports(db);
     }
@@ -92,11 +99,7 @@ public partial class Portal
     });
     Task Review(int key, string state) => Change("Review " + state, key.ToString(), async (db, p) =>
     {
-        Require(state is "In review" or "Resolved" or "Dismissed");
-        var reply = replies.GetValueOrDefault(key, "");
-        Validation.Text(reply, "a reply", 4000);
-        var t = await db.Tickets.SingleAsync(t => t.Id == key); t.Response = reply; t.Status = state; t.Updated = Now;
-        db.Notify(t.AuthorId, $"Support #{key} · {state}");
+        await Cases.Review(db, p, key, state, replies.GetValueOrDefault(key, ""));
     }, true);
     Task Attend(int key, string status) => Change("Attendance", key.ToString(),
         (db, p) => PostMatch.Mark(db, p, key, status), detail: status);

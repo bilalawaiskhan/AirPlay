@@ -72,3 +72,6 @@ Release build and DirectoryAccess SQL test passed. Admin search covers name, reg
 
 ## Phase 10 — Enforce expiring booking pauses separately from account suspension
 Release build and BookingPause SQL test passed. The BookingPause migration adds optional expiry and reason. Manual pauses block booking, moves, pending approval and court suggestions. Existing reservations remain intact. No automatic penalty is inferred.
+
+## Phase 10 — Assign private complaints and track review through resolution
+Release build and CaseLifecycle SQL test passed. Edge verified private review, assignment, reporter response, terminal status, dashboard, account history, pause and restoration. Added case pages and filters after that run. The smoke script now waits for startup. CaseAssignment adds optional assignment and closure fields.
