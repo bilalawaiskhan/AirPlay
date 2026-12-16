@@ -7,7 +7,7 @@ namespace AirPlay.Web;
 
 public partial class Portal
 {
-    IRecommendations ai = new Recommendations();
+    [Microsoft.AspNetCore.Components.Inject] IRecommendations ai { get; set; } = null!;
     int suggestedTeam;
     List<Suggestion> suggestions = [];
     List<string> dismissed = [];
@@ -57,18 +57,8 @@ public partial class Portal
         else { mine = false; Go(a.Key[0] == 'P' ? "Players" : "Matches"); query = a.Title.Split(" / ")[0]; }
     }
     Task Rate(string key, string choice) => Change("Feedback", key, (db, p) => { Require(choice is "Dismiss" or "Helpful" && suggestions.Any(s => s.Key == key), "Choose a current suggestion."); db.Ratings.Add(new() { PlayerId = id, Target = key, Choice = choice }); return Task.CompletedTask; });
-    Task Balance(int key) => Change("Balance", key.ToString(), async (db, p) =>
-    {
-        Require(await db.Games.AnyAsync(g => g.Id == key && g.Booking.OwnerId == id && !g.Cancelled && g.Booking.Start > Now));
-        var rows = await db.Seats.Include(x => x.Player).Where(x => x.GameId == key && x.Status == "Joined" && !x.Substitute).OrderBy(x => x.Id).ToListAsync();
-        var sides = ai.Balance(rows.Select(x => x.Player).ToArray());
-        for (int i = 0; i < rows.Count; i++) rows[i].Side = sides[i];
-    });
-    Task Switch(int key) => Change("Side", key.ToString(), async (db, p) =>
-    {
-        var r = await db.Seats.Include(s => s.Game!).ThenInclude(g => g.Booking).SingleAsync(x => x.Id == key);
-        Require(r.Game?.Booking.OwnerId == id && r.Game.Booking.Start > Now && r.Status == "Joined"); r.Side = r.Side == "Blue" ? "Green" : "Blue";
-    });
+    Task Balance(int key) => Change("Balance", key.ToString(), (db, p) => TeamFormation.Apply(db, p, key, ai));
+    Task Switch(int gameId, int key) => Change("Side", key.ToString(), (db, p) => TeamFormation.Apply(db, p, gameId, ai, key));
 
 
 }

@@ -40,13 +40,16 @@ public class Recommendations : IRecommendations
     (10, shared.Marked >= 3 ? shared.Present * 4 >= shared.Marked * 3 : null, "Consistent attendance in shared matches"));
     public string[] Balance(Player[] players)
     {
+        Rules.Require(players.All(p => !p.Suspended()) && players.Select(p => p.Id).Distinct().Count() == players.Length,
+            "The starting roster must contain distinct, active players.");
         Rules.Require(players.Length is >= 2 and <= 10 && players.Length % 2 == 0, "Select an even roster of 2–10 players.");
         int best = int.MaxValue, mask = 0;
         for (int m = 1; m < (1 << players.Length); m += 2)
         {
             if (System.Numerics.BitOperations.PopCount((uint)m) != players.Length / 2) continue;
             int Gap(Func<Player, int> value) => Math.Abs(players.Select((p, i) => value(p) * ((m & (1 << i)) == 0 ? -1 : 1)).Sum());
-            int cost = 12 * Gap(p => p.Skill) + 20 * Gap(p => Common(p.Positions, "Goalkeeper") ? 1 : 0)
+            // One goalkeeper per side when possible, then minimize skill and role differences.
+            int cost = 1000 * Gap(p => Common(p.Positions, "Goalkeeper") ? 1 : 0) + 32 * Gap(p => p.Skill)
             + new[] { "Defender", "Pivot", "Winger" }.Sum(role => Gap(p => Common(p.Positions, role) ? 1 : 0));
             if (cost < best) { best = cost; mask = m; }
         }

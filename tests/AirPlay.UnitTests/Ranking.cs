@@ -76,6 +76,22 @@ public class Ranking
         Assert.NotEmpty(ai.Match(new(), g, "", 0, false, new()).Why);
     }
     [Fact]
+    public void BalanceRejectsDuplicatesAndSuspensionsAndIsRepeatable()
+    {
+        var ai = new Recommendations();
+        var p = new Player();
+        Assert.Throws<Refused>(() => ai.Balance([p, p]));
+        Assert.Throws<Refused>(() => ai.Balance([p, new() { Until = DateTime.UtcNow.AddDays(1) }]));
+        var roster = Enumerable.Range(0, 10).Select(i => new Player
+        {
+            Positions = i < 2 ? "Goalkeeper" : "Winger", Skill = i % 3 + 1
+        }).ToArray();
+        var sides = ai.Balance(roster);
+        Assert.Equal(sides, ai.Balance(roster));
+        Assert.NotEqual(sides[0], sides[1]);
+    }
+
+    [Fact]
     public void Balanced()
     {
         var players = Enumerable.Range(0, 10).Select(i => new Player { Skill = i % 3 + 1, Positions = i < 2 ? "Goalkeeper" : "Pivot" }).ToArray();

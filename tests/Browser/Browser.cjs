@@ -74,6 +74,8 @@ try{
  await click(t,'Matches');if(await t.getByText('Class game').count())throw Error('Private match leaked');
  await click(s,'Matches');await s.getByText('Invite player',{exact:true}).click();await click(s,'Player2');await saved(s);
  await click(t,'Inbox');await click(t,'Accept');await saved(t);console.log('Private invitation accepted');
+ await click(s,'Balance sides');await saved(s);
+ await s.getByText('Skill gap',{exact:false}).waitFor();console.log('Balance explanation displayed');
  await click(t,'Matches');await click(t,'Match chat');await t.getByText('See you tomorrow',{exact:false}).waitFor();await click(t,'Mark chat read');await saved(t);console.log('Participant chat read');
  await click(t,'Teams');await click(t,'Request membership');await saved(t);await click(s,'Teams');await s.getByText('Roster',{exact:true}).click();await click(s,'Approve');await saved(s);console.log('Team approved');
  await click(s,'Recommendations');

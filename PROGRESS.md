@@ -45,3 +45,6 @@ Added shared participation and attendance scoring with a three-mark minimum for 
 
 ## Phase 9 — court times
 Release build, 78 unit tests, 36 LocalDB tests and Edge passed. Verified captain selection through booking review after correcting the browser selector. Daily limits include earlier active-status bookings today. Utilization uses nominal opening hours.
+
+## Phase 9 — team balancing
+Release build and 79 unit tests passed. The focused SQL test passed for organizer scope, substitutes, side changes and booking cancellation. Edge verified balance explanations. Ten-player tests exercise the five-a-side split. Manual overrides can leave unequal sides and display a warning.

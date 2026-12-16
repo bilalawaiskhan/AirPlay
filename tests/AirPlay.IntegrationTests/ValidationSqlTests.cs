@@ -35,6 +35,30 @@ public sealed class ValidationSqlTests(ValidationDatabase database) : IClassFixt
     }
 
     [Fact]
+    public Task OnlyOrganizerCanChangeEligibleStartingSides() => Scenario(async (db, b) =>
+    {
+        var game = new Game { Booking = b };
+        var first = new Seat { Game = game, Player = owner, Status = "Joined" };
+        var second = new Seat { Game = game, Player = other, Status = "Joined" };
+        var sub = new Seat { Game = game, Player = admin, Status = "Joined", Substitute = true };
+        db.AddRange(first, second, sub);
+        await db.SaveChangesAsync();
+        Task Apply(Player p, int? seat = null) => TeamFormation.Apply(db, p, game.Id, new Recommendations(), seat);
+        await Assert.ThrowsAsync<Refused>(() => Apply(other));
+        await Apply(owner);
+        Assert.NotEqual(first.Side, second.Side);
+        Assert.Empty(sub.Side);
+        await Assert.ThrowsAsync<Refused>(() => Apply(owner, sub.Id));
+        await Assert.ThrowsAsync<Refused>(() => Apply(other, first.Id));
+        await Apply(owner, first.Id);
+        Assert.Equal(first.Side, second.Side);
+        b.Status = "Cancelled";
+        await db.SaveChangesAsync();
+        await Assert.ThrowsAsync<Refused>(() => Apply(owner));
+        await Assert.ThrowsAsync<Refused>(() => Apply(owner, first.Id));
+    });
+
+    [Fact]
     public Task SharedHistoryRequiresAttendanceAndVisibleActivePlayers() => Scenario(async (db, b) =>
     {
         var now = DateTime.UtcNow;
