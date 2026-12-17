@@ -13,7 +13,7 @@ public record AdminOverview(int Students, int Active, int Today, int Pending, in
         var now = DateTime.UtcNow;
         var day = Utc(Local(now).Date);
         var students = from p in db.Users join m in db.UserRoles on p.Id equals m.UserId
-                       join r in db.Roles on m.RoleId equals r.Id where r.Name == "Student" select p;
+                       join r in db.Roles on m.RoleId equals r.Id where r.Name == "STUDENT" select p;
         var users = await students.GroupBy(p => 1).Select(g => new
             { Total = g.Count(), Active = g.Count(p => p.Until == null || p.Until <= now) }).SingleOrDefaultAsync();
         var bookings = await db.Bookings.GroupBy(b => b.Status).Select(g => new

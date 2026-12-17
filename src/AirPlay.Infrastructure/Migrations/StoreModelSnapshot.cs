@@ -59,6 +59,79 @@ namespace AirPlay.Infrastructure.Migrations
                     b.ToTable("Audits");
                 });
 
+            modelBuilder.Entity("AirPlay.BasketballInventory", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("Available")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Item")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<int>("Total")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Item")
+                        .IsUnique();
+
+                    b.ToTable("BasketballInventory");
+                });
+
+            modelBuilder.Entity("AirPlay.BasketballIssue", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("CardNumber")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("CardVerified")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime?>("IssuedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("IssuedBy")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("RegisterSigned")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime?>("ReturnedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("ReturnedTo")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("StudentId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StudentId", "Status");
+
+                    b.ToTable("BasketballIssues");
+                });
+
             modelBuilder.Entity("AirPlay.Booking", b =>
                 {
                     b.Property<int>("Id")
@@ -132,6 +205,47 @@ namespace AirPlay.Infrastructure.Migrations
                         {
                             t.HasCheckConstraint("ValidInterval", "[End]>[Start]");
                         });
+                });
+
+            modelBuilder.Entity("AirPlay.BookingCard", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("BookingId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("CardNumber")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("StudentId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<bool>("Verified")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime?>("VerifiedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("VerifiedBy")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CardNumber");
+
+                    b.HasIndex("StudentId");
+
+                    b.HasIndex("BookingId", "StudentId")
+                        .IsUnique();
+
+                    b.ToTable("BookingCards");
                 });
 
             modelBuilder.Entity("AirPlay.Bulletin", b =>
@@ -408,7 +522,7 @@ namespace AirPlay.Infrastructure.Migrations
 
                     b.Property<string>("Registration")
                         .IsRequired()
-                        .HasColumnType("nvarchar(max)");
+                        .HasColumnType("nvarchar(450)");
 
                     b.Property<string>("Restriction")
                         .IsRequired()
@@ -458,6 +572,10 @@ namespace AirPlay.Infrastructure.Migrations
                         .IsUnique()
                         .HasDatabaseName("UserNameIndex")
                         .HasFilter("[NormalizedUserName] IS NOT NULL");
+
+                    b.HasIndex("Registration")
+                        .IsUnique()
+                        .HasFilter("[Registration] <> ''");
 
                     b.ToTable("AspNetUsers", (string)null);
                 });
@@ -691,6 +809,57 @@ namespace AirPlay.Infrastructure.Migrations
                             Name = "Futsal",
                             PerSide = 5,
                             Positions = "Goalkeeper, Defender, Winger, Pivot, Universal",
+                            Sides = 2,
+                            Subs = 0,
+                            Updated = new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified)
+                        },
+                        new
+                        {
+                            Id = 2,
+                            Active = true,
+                            Created = new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified),
+                            Description = "",
+                            Icon = "🏀",
+                            Maximum = 1,
+                            Minimum = 1,
+                            Minutes = 60,
+                            Name = "Basketball",
+                            PerSide = 1,
+                            Positions = "",
+                            Sides = 1,
+                            Subs = 0,
+                            Updated = new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified)
+                        },
+                        new
+                        {
+                            Id = 3,
+                            Active = true,
+                            Created = new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified),
+                            Description = "",
+                            Icon = "🏓",
+                            Maximum = 1,
+                            Minimum = 1,
+                            Minutes = 60,
+                            Name = "Table Tennis",
+                            PerSide = 1,
+                            Positions = "",
+                            Sides = 1,
+                            Subs = 0,
+                            Updated = new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified)
+                        },
+                        new
+                        {
+                            Id = 4,
+                            Active = true,
+                            Created = new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified),
+                            Description = "",
+                            Icon = "🏸",
+                            Maximum = 2,
+                            Minimum = 1,
+                            Minutes = 60,
+                            Name = "Badminton",
+                            PerSide = 1,
+                            Positions = "",
                             Sides = 2,
                             Subs = 0,
                             Updated = new DateTime(1, 1, 1, 0, 0, 0, 0, DateTimeKind.Unspecified)
@@ -1084,6 +1253,17 @@ namespace AirPlay.Infrastructure.Migrations
                     b.Navigation("Actor");
                 });
 
+            modelBuilder.Entity("AirPlay.BasketballIssue", b =>
+                {
+                    b.HasOne("AirPlay.Player", "Student")
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("Student");
+                });
+
             modelBuilder.Entity("AirPlay.Booking", b =>
                 {
                     b.HasOne("AirPlay.Player", "Owner")
@@ -1116,6 +1296,25 @@ namespace AirPlay.Infrastructure.Migrations
                     b.Navigation("Team");
 
                     b.Navigation("Venue");
+                });
+
+            modelBuilder.Entity("AirPlay.BookingCard", b =>
+                {
+                    b.HasOne("AirPlay.Booking", "Booking")
+                        .WithMany("Cards")
+                        .HasForeignKey("BookingId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("AirPlay.Player", "Student")
+                        .WithMany()
+                        .HasForeignKey("StudentId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("Booking");
+
+                    b.Navigation("Student");
                 });
 
             modelBuilder.Entity("AirPlay.Closure", b =>
@@ -1303,6 +1502,11 @@ namespace AirPlay.Infrastructure.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.NoAction)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("AirPlay.Booking", b =>
+                {
+                    b.Navigation("Cards");
                 });
 #pragma warning restore 612, 618
         }

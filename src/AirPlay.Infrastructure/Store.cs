@@ -8,6 +8,9 @@ public class Store(DbContextOptions<Store> options) : IdentityDbContext<Player>(
     public DbSet<Venue> Venues => Set<Venue>();
     public DbSet<Closure> Closures => Set<Closure>();
     public DbSet<Booking> Bookings => Set<Booking>();
+    public DbSet<BookingCard> BookingCards => Set<BookingCard>();
+    public DbSet<BasketballInventory> BasketballInventory => Set<BasketballInventory>();
+    public DbSet<BasketballIssue> BasketballIssues => Set<BasketballIssue>();
     public DbSet<Game> Games => Set<Game>();
     public DbSet<Team> Teams => Set<Team>();
     public DbSet<Seat> Seats => Set<Seat>();
@@ -43,11 +46,16 @@ public class Store(DbContextOptions<Store> options) : IdentityDbContext<Player>(
         foreach (var fk in model.Model.GetEntityTypes().SelectMany(x => x.GetForeignKeys()))
             fk.DeleteBehavior = DeleteBehavior.NoAction;
         model.Entity<Player>().HasIndex(x => x.NormalizedEmail).IsUnique();
+        model.Entity<Player>().HasIndex(x => x.Registration).IsUnique().HasFilter("[Registration] <> ''");
         model.Entity<Game>().HasIndex(x => x.BookingId).IsUnique();
         model.Entity<Booking>().HasIndex(x => new { x.VenueId, x.Start, x.End });
         model.Entity<Booking>().HasIndex(x => new { x.OwnerId, x.Start });
         model.Entity<Booking>().HasIndex(x => x.Start);
         model.Entity<Booking>().HasIndex(x => x.End);
+        model.Entity<BookingCard>().HasIndex(x => new { x.BookingId, x.StudentId }).IsUnique();
+        model.Entity<BookingCard>().HasIndex(x => x.CardNumber);
+        model.Entity<BasketballIssue>().HasIndex(x => new { x.StudentId, x.Status });
+        model.Entity<BasketballInventory>().HasIndex(x => x.Item).IsUnique();
         model.Entity<Seat>().HasIndex(x => x.Expires).HasFilter("[Expires] IS NOT NULL");
         model.Entity<Booking>().ToTable(t => t.HasCheckConstraint("ValidInterval", "[End]>[Start]"));
         model.Entity<Seat>().HasIndex(x => new { x.PlayerId, x.GameId }).IsUnique();
@@ -55,6 +63,10 @@ public class Store(DbContextOptions<Store> options) : IdentityDbContext<Player>(
         model.Entity<Seat>().ToTable(t => t.HasCheckConstraint("SingleRoster", "([TeamId] IS NULL AND [GameId] IS NOT NULL) OR ([GameId] IS NULL AND [TeamId] IS NOT NULL)"));
         model.Entity<Notice>().HasIndex(x => new { x.PlayerId, x.Created });
         model.Entity<Sport>().HasData(new Sport { Id = 1, Name = "Futsal", Icon = "⚽", Positions = "Goalkeeper, Defender, Winger, Pivot, Universal", Created = default, Updated = default });
+        model.Entity<Sport>().HasData(
+            new Sport { Id = 2, Name = "Basketball", Icon = "🏀", Minimum = 1, Maximum = 1, PerSide = 1, Sides = 1, Minutes = 60, Created = default, Updated = default },
+            new Sport { Id = 3, Name = "Table Tennis", Icon = "🏓", Minimum = 1, Maximum = 1, PerSide = 1, Sides = 1, Minutes = 60, Created = default, Updated = default },
+            new Sport { Id = 4, Name = "Badminton", Icon = "🏸", Minimum = 1, Maximum = 2, PerSide = 1, Sides = 2, Minutes = 60, Created = default, Updated = default });
         model.Entity<Weights>().HasData(new Weights { Id = 1, Created = default, Updated = default });
     }
     // A transaction-owned lock also protects gaps where a reservation doesn't yet exist.

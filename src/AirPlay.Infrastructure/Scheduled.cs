@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 namespace AirPlay;
 
 public static class Scheduled
@@ -35,7 +35,7 @@ public static class Scheduled
         }
         foreach (var a in await db.Bulletins.Where(a => !a.Sent && a.Start <= now && a.End > now).ToListAsync())
         {
-            var admins = from ur in db.UserRoles join r in db.Roles on ur.RoleId equals r.Id where r.Name == "Administrator" select ur.UserId;
+            var admins = from ur in db.UserRoles join r in db.Roles on ur.RoleId equals r.Id where r.Name == "ADMIN" select ur.UserId;
             foreach (var user in await db.Users.Where(p => a.Audience == "Everyone" || (a.Audience == "Administrators" ? admins.Contains(p.Id) : !admins.Contains(p.Id))).Select(p => p.Id).ToListAsync()) db.Notify(user, a.Title);
             a.Sent = true;
         }

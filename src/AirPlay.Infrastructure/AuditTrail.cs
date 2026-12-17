@@ -19,7 +19,8 @@ public static class AuditTrail
         await db.SaveChangesAsync();
         foreach (var change in changes)
         {
-            var key = change.Entry.Property("Id").CurrentValue;
+            var key = string.Join(",", change.Entry.Metadata.FindPrimaryKey()!.Properties
+                .Select(property => change.Entry.Property(property.Name).CurrentValue));
             string summary = change.State + (change.Fields.Length == 0 ? "" : " · " + string.Join(", ", change.Fields));
             if (reason != "" && action is "Cancelled" or "Rejected" or "Suspend" or "Reactivate" or "Pause bookings" or "Restore bookings" or "Closure" or "Attendance")
                 summary += " · " + reason;

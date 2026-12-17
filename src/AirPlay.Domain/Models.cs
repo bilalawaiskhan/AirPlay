@@ -99,6 +99,40 @@ public class Booking
     public bool Reminded { get; set; }
     public int? TeamId { get; set; }
     public Team? Team { get; set; }
+    public ICollection<BookingCard> Cards { get; set; } = new List<BookingCard>();
+}
+public class BookingCard
+{
+    public int Id { get; set; }
+    public int BookingId { get; set; }
+    public Booking Booking { get; set; } = null!;
+    public string StudentId { get; set; } = "";
+    public Player Student { get; set; } = null!;
+    public string CardNumber { get; set; } = "";
+    public bool Verified { get; set; }
+    public string VerifiedBy { get; set; } = "";
+    public DateTime? VerifiedAt { get; set; }
+}
+public class BasketballInventory
+{
+    public int Id { get; set; }
+    public string Item { get; set; } = "Basketball";
+    public int Total { get; set; }
+    public int Available { get; set; }
+}
+public class BasketballIssue
+{
+    public int Id { get; set; }
+    public string StudentId { get; set; } = "";
+    public Player Student { get; set; } = null!;
+    public string CardNumber { get; set; } = "";
+    public DateTime? IssuedAt { get; set; }
+    public string IssuedBy { get; set; } = "";
+    public DateTime? ReturnedAt { get; set; }
+    public string ReturnedTo { get; set; } = "";
+    public string Status { get; set; } = "Requested";
+    public bool CardVerified { get; set; }
+    public bool RegisterSigned { get; set; }
 }
 public class Game
 {

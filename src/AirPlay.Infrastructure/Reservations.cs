@@ -20,9 +20,12 @@ public static class Reservations
 
     internal static async Task<(Venue Venue, DateTime Now, DateTime End)> CheckSlot(Store db, Player owner, int venueId, DateTime start, string purpose, Booking? old, int? team)
     {
+        Require(await UniversityWorkflows.HasRole(db, owner.Id, "STUDENT"), "Only a student account can request a facility booking.");
         var v = await db.Venues.Include(x => x.Sport).SingleOrDefaultAsync(x => x.Id == venueId)
             ?? throw new Refused("Choose an existing facility.");
         var now = DateTime.UtcNow;
+        Require(!v.Sport.Name.Equals("Basketball", StringComparison.OrdinalIgnoreCase),
+            "Basketball is issued at the Sports Office. Submit an equipment request instead of booking a court.");
         Require(!(owner.BookingUntil > now), owner.BookingMessage());
         Require(start > now && start <= now.AddDays(v.Window), "Choose a time within the advance window.");
         var end = start.AddMinutes(v.Minutes);
@@ -44,8 +47,14 @@ public static class Reservations
     {
         var (v, now, end) = await CheckSlot(db, owner, venueId, start, purpose, old, team);
         int except = old?.Id ?? 0;
-        var b = old ?? new Booking { OwnerId = owner.Id, VenueId = v.Id, SportId = v.SportId, Purpose = purpose, TeamId = team, Status = v.Approval ? "Pending" : "Confirmed" };
-        if (old == null) db.Add(b);
+        var b = old ?? new Booking { OwnerId = owner.Id, VenueId = v.Id, SportId = v.SportId, Purpose = purpose, TeamId = team, Status = "Pending" };
+        if (old == null)
+        {
+            db.Add(b);
+            if (string.IsNullOrWhiteSpace(owner.Registration)) throw new Refused("Register your university card number in Profile before requesting a booking.");
+            Require(!await db.BookingCards.AnyAsync(c => c.CardNumber == owner.Registration && (c.Booking.Status == "Pending" || c.Booking.Status == "Confirmed")), "This university card is already committed to another active booking.");
+            db.BookingCards.Add(new BookingCard { Booking = b, StudentId = owner.Id, CardNumber = owner.Registration });
+        }
         else
         {
             Require(old.Active() && old.VenueId == venueId && old.OwnerId == owner.Id && old.Start > now);
@@ -71,18 +80,30 @@ public static class Reservations
     public static async Task Transition(Store db, Booking b, Player actor, bool admin, string status, string reason)
     {
         var now = DateTime.UtcNow;
-        Require(!actor.Suspended() && b.Active() && (admin || b.OwnerId == actor.Id));
+        var manager = await UniversityWorkflows.IsManager(db, actor.Id);
+        Require(!actor.Suspended() && b.Active() && (admin || manager || b.OwnerId == actor.Id));
         Require(b.Status != "Pending" || b.Created > now.AddHours(-24), "This booking request expired.");
         if (status == "Confirmed")
             Require(!await db.Users.AnyAsync(p => p.Id == b.OwnerId && (p.Until > now || p.BookingUntil > now)), "This account has a booking restriction or suspension.");
+        if (status == "Confirmed")
+        {
+            Require(manager && b.Status == "Pending" && actor.Id != b.OwnerId && b.Start > now,
+                "Only an authorized Sports Court Manager can decide pending requests.");
+            var cards = await db.BookingCards.Where(c => c.BookingId == b.Id).ToListAsync();
+            var sportName = await db.Sports.Where(s => s.Id == b.SportId).Select(s => s.Name).SingleAsync();
+            var futsal = sportName.Equals("Futsal", StringComparison.OrdinalIgnoreCase);
+            Require(futsal ? cards.Select(c => c.CardNumber).Distinct().Count() >= 8 : cards.Count >= 1,
+                futsal ? "At least eight distinct university cards are required." : "A university card is required.");
+            Require(cards.All(c => c.Verified), "The manager must verify every submitted university card before deciding.");
+        }
         Require(status switch
         {
             "Cancelled" => b.Start > now && (admin || now <= b.Start.AddMinutes(-b.Venue.Deadline)),
-            "Confirmed" or "Rejected" => admin && b.Status == "Pending" && actor.Id != b.OwnerId && b.Start > now,
+            "Confirmed" or "Rejected" => manager && b.Status == "Pending" && actor.Id != b.OwnerId && b.Start > now,
             "Completed" or "No-show" => admin && b.Status == "Confirmed" && b.End <= now,
             _ => false
         }, "Invalid transition or cancellation deadline passed.");
-        Require(!admin || status is not ("Rejected" or "Cancelled") || reason.Trim() != "", "Enter a reason.");
+        Require(status != "Rejected" || !string.IsNullOrWhiteSpace(reason), "Enter a reason.");
         b.Status = status; b.Reason = reason; b.Reviewer = actor.Id; b.Updated = now;
         db.Notify(b.OwnerId, $"AP-{b.Id} · {status} {reason}");
         if (status is "Cancelled" or "Rejected" or "No-show") await CancelGame(db, b.Id);

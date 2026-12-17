@@ -6,7 +6,7 @@ public static class PostMatch
 {
     public static Task<bool> IsAdmin(Store db, string id) =>
         (from membership in db.UserRoles join role in db.Roles on membership.RoleId equals role.Id
-         where membership.UserId == id && role.Name == "Administrator" select membership).AnyAsync();
+         where membership.UserId == id && role.Name == "ADMIN" select membership).AnyAsync();
 
     public static bool Finished(Game g, DateTime now) => !g.Cancelled && g.Booking.End <= now
         && g.Booking.Status is "Confirmed" or "Completed";
