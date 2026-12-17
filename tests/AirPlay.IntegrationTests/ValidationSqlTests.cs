@@ -48,6 +48,25 @@ public sealed class ValidationSqlTests(ValidationDatabase database) : IClassFixt
     });
 
     [Fact]
+    public Task ReportFilters() => Scenario(async (db, b) =>
+    {
+        await MakeAdmin(db);
+        owner.Department = "CS";
+        db.Games.Add(new Game { Booking = b, Cancelled = true });
+        await db.SaveChangesAsync();
+        var day = Rules.Local(start).Date;
+        var f = new ReportFilter(day, day, venue.Id, 1, "Confirmed", "CS", "Cancelled", "Weekly");
+        var data = await ReportData.Read(db, admin, f);
+        Assert.Equal(60, Assert.Single(data.Totals).Minutes);
+        Assert.Equal(60, Assert.Single(data.Usage).Reserved);
+        Assert.Contains(data.Trends, x => x.Venue == "Bookings by week");
+        Assert.Empty((await ReportData.Read(db, admin, f with { Match = "Scheduled or played" })).Totals);
+        Assert.Empty((await ReportData.Read(db, admin, f with { Department = "Other" })).Totals);
+        await Assert.ThrowsAsync<Refused>(() => ReportData.Read(db, owner, f));
+        await Assert.ThrowsAsync<Refused>(() => ReportData.Read(db, admin, f with { Through = day.AddDays(-1) }));
+    });
+
+    [Fact]
     public Task AttendanceCorrections() => Scenario(async (db, b) =>
     {
         var seat = new Seat { Player = other, Game = new Game { Booking = b }, Status = "Joined" };

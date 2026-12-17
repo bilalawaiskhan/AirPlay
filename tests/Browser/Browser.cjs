@@ -94,6 +94,13 @@ try{
  if(await s.getByLabel('Purpose',{exact:true}).inputValue()!=='Team'||await s.locator('.review label select').evaluate(el=>el.selectedOptions[0]?.text)!=='Team Jade')throw Error('Team selection lost');
  console.log('Team court recommendation opened review');
  await click(a,'Reports');await a.getByText('Confirmed · 1',{exact:false}).first().waitFor();
+ await a.getByLabel('Group by',{exact:true}).selectOption('Weekly');
+ await a.getByLabel('Match activity',{exact:true}).selectOption('Cancelled');
+ await click(a,'Apply filters');await a.getByText('Bookings by day',{exact:true}).waitFor({state:'hidden'});
+ await a.getByText('No reservations in this period.',{exact:true}).waitFor();
+ await a.getByLabel('Match activity',{exact:true}).selectOption('Scheduled or played');
+ await click(a,'Apply filters');await a.getByText('Bookings by week',{exact:true}).waitFor();
+ await a.getByText('Confirmed · 1',{exact:false}).first().waitFor();
  for(const kind of ['CSV','Excel XML']){const download=a.waitForEvent('download');await a.getByText(kind,{exact:true}).click();const file=await download;const path=await file.path();if(!require('fs').readFileSync(path,'utf8').includes('Demo court'))throw Error('Missing court');}console.log('Reports exported');
  await a.getByText('Recommendation weights',{exact:true}).click();
  await fill(a,'Availability','101');await rejected(a,'Update weights','weights between');

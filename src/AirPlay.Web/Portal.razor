@@ -428,11 +428,15 @@ else{<button @onclick='()=>Rate(a.Key,"Helpful")'>Helpful</button>}
 <label>Booking status<select @bind="reportStatus"><option value="">All</option>@foreach(var status in new[]{"Pending","Confirmed","Completed","Expired","Cancelled","Rejected","No-show"}){<option>@status</option>}</select></label>
 <label>Booking department<input @bind="department"/></label>
 <label>Match activity<select @bind="matchState"><option value="">All</option><option>Cancelled</option><option>Scheduled or played</option></select></label>
-<button @onclick="Refresh">Apply filters</button>
+<label>Group by<select @bind="interval"><option>Daily</option><option>Weekly</option><option>Monthly</option></select></label>
+<button @onclick="ApplyReport">Apply filters</button><button @onclick="ResetReport">Reset filters</button>
+@if(DraftFilter()!=applied){<p role="status">Apply changes to update charts and downloads.</p>}
 <a class="btn" download="AirPlay.csv" href="@Export.Download(report.Concat(trends),false)">CSV</a>
 <a class="btn" download="AirPlay.xml" href="@Export.Download(report.Concat(trends),true)">Excel XML</a>
 }
 <p>@period · @report.Sum(r=>r.Count) bookings · @report.Where(r=>r.Status=="No-show").Sum(r=>r.Count) no-shows</p>
+@if(applied.Interval!="Daily"){<p>Dates mark the start of each @(applied.Interval=="Weekly"?"week (Monday)":"month"). Only selected days count.</p>}
+@if(applied.Match!=""||applied.Venue!=0||applied.Sport!=0||applied.Department!=""||applied.Status!=""){<p>Recommendation feedback is available with date filters only.</p>}
 <div class="grid">
 @foreach(var v in usage){
 var rows=report.Where(r=>r.VenueId==v.VenueId);

@@ -9,38 +9,44 @@ public partial class Portal
 {
     DateTime fromDate = Local(DateTime.UtcNow).Date.AddDays(-30), through = Local(DateTime.UtcNow).Date.AddDays(7);
     int reportVenue, reportSport;
-    List<FacilityUsage> usage = [];
-    string reportStatus = "", department = "", matchState = "";
-    List<ReportRow> trends = [];
-    string period = "";
-    List<ReportRow> report = [];
+    string reportStatus = "", department = "", matchState = "", interval = "Daily";
+    ReportFilter applied = new(Local(DateTime.UtcNow).Date.AddDays(-30), Local(DateTime.UtcNow).Date.AddDays(7));
+    ReportData? data;
+    List<ReportRow> report => data?.Totals ?? [];
+    List<ReportRow> trends => data?.Trends ?? [];
+    List<FacilityUsage> usage => data?.Usage ?? [];
+    string period => $"{applied.From:dd MMM yyyy} – {applied.Through:dd MMM yyyy} PKT · {applied.Interval} · " +
+        string.Join(" · ", new[] { venues.Find(v => v.Id == applied.Venue)?.Name, sports.Find(s => s.Id == applied.Sport)?.Name,
+            applied.Status, applied.Department, applied.Match }.Where(x => !string.IsNullOrEmpty(x)));
     Weights weights = new();
+    ReportFilter DraftFilter() => new(fromDate, through, reportVenue, reportSport, reportStatus, department.Trim(), matchState, interval);
+    async Task ApplyReport()
+    {
+        try
+        {
+            var filter = DraftFilter();
+            filter.Validate();
+            message = "";
+            applied = filter;
+            data = null;
+            await Refresh();
+        }
+        catch (Refused e) { message = e.Message; }
+    }
+    Task ResetReport()
+    {
+        fromDate = Today.AddDays(-30); through = Today.AddDays(7);
+        reportVenue = reportSport = 0;
+        reportStatus = department = matchState = "";
+        interval = "Daily";
+        return ApplyReport();
+    }
     async Task LoadReports(Store db)
     {
-        if (!admin) return;
+        if (!admin) { data = null; return; }
         if (weights.Id == 0) weights = await db.Weightss.SingleAsync();
-        if (through < fromDate || (through - fromDate).Days > 730 || fromDate.Year < 2 || through.Year >= 9999) { message = "Select a valid range within two years."; report = []; trends = []; usage = []; period = ""; return; }
-        var start = Utc(fromDate); var end = Utc(through.AddDays(1));
-        period = $"{fromDate:d} – {through:d}";
-        var filtered = db.Bookings.Where(b => b.Start >= start && b.Start < end && (reportVenue == 0 || b.VenueId == reportVenue)
-        && (reportSport == 0 || b.SportId == reportSport) && (reportStatus == "" || b.Status == reportStatus) && (department == "" || b.Owner.Department == department));
-        report = await filtered
-        .GroupBy(b => new { b.VenueId, Venue = b.Venue.Name, Sport = b.Sport.Name, b.Status })
-        .Select(g => new ReportRow(g.Key.Venue, g.Key.Sport, g.Key.Status, g.Count(), g.Sum(b => EF.Functions.DateDiffMinute(b.Start, b.End))) { VenueId = g.Key.VenueId }).ToListAsync();
-        var closures = await db.Closures.Where(c => c.Start < end && c.End > start).ToListAsync();
-        usage = venues.Where(v => (reportVenue == 0 || v.Id == reportVenue) && (reportSport == 0 || v.SportId == reportSport))
-            .Select(v => FacilityUsage.Calculate(v, fromDate, through, closures, report)).ToList();
-        await Trends(db, filtered, start, end);
-    }
-    async Task Trends(Store db, IQueryable<Booking> filtered, DateTime start, DateTime end)
-    {
-        trends = await Analytics.Charts(db, me!, filtered);
-        var ids = filtered.Select(b => b.Id);
-        var activities = db.Games.Where(g => ids.Contains(g.BookingId) && (matchState == "" || (matchState == "Cancelled" ? g.Cancelled : !g.Cancelled)));
-        trends.AddRange(await activities.GroupBy(g => g.Cancelled).Select(g => new ReportRow("Matches", "", g.Key ? "Cancelled" : "Scheduled or played", g.Count(), 0)).ToListAsync());
-        var matches = activities.Select(g => g.Id);
-        trends.AddRange(await db.Seats.Where(s => matches.Contains(s.GameId ?? 0) && s.Status == "Joined").GroupBy(s => new { s.Player.Department, s.Attendance }).Select(g => new ReportRow("Participation", g.Key.Department, g.Key.Attendance == "" ? "Unmarked" : g.Key.Attendance, g.Count(), 0)).ToListAsync());
-        trends.AddRange(await db.Ratings.Where(r => r.Created >= start && r.Created < end).GroupBy(r => r.Choice).Select(g => new ReportRow("Feedback (all venues)", "", g.Key, g.Count(), 0)).ToListAsync());
+        var snapshot = await ReportData.Read(db, me!, applied);
+        if (snapshot.Filter == applied) data = snapshot;
     }
     Task SaveWeights() => Change("Weights", "Ranking", async (db, p) =>
     {

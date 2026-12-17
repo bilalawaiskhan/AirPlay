@@ -84,3 +84,6 @@ Release build and DashboardCharts LocalDB test passed. The charts count reservat
 
 ## Phase 11 — Deduct recorded closures from available facility minutes
 Release build and UsageClipsAndMergesClosures passed. Clipped overlapping closures count once. A fully closed day has no percentage. Current opening hours and retained closures cannot reconstruct historical changes.
+
+## Phase 11 — Apply one reporting scope across totals, charts and facility usage
+Release build and ReportFilters SQL test passed for combined criteria, match inclusion, weekly grouping, dates, role and department isolation. Weekly labels use Monday. Feedback appears for date-only scopes since events lack a reliable booking link.
