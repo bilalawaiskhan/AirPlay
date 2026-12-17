@@ -1,5 +1,6 @@
 ﻿using System.Text;
-using System.Security;
+using ClosedXML.Excel;
+using System.Xml.Linq;
 namespace AirPlay;
 
 public record ReportRow(string Venue, string Sport, string Status, int Count, int Minutes)
@@ -8,21 +9,53 @@ public record ReportRow(string Venue, string Sport, string Status, int Count, in
 }
 public static class Export
 {
-    public static string Download(IEnumerable<ReportRow> rows, bool excel)
+    public static byte[] Workbook(IEnumerable<object?[]> rows)
     {
-        var data = rows.Select(r => new[] { r.Venue, r.Sport, r.Status, r.Count.ToString(), r.Minutes.ToString() }).Prepend(["Facility", "Sport", "Status", "Bookings", "Minutes"]);
-        static string Quote(string value)
+        using var book = new XLWorkbook();
+        var sheet = book.AddWorksheet("AirPlay");
+        int n = 0;
+        foreach (var row in rows)
         {
-            var s = value.TrimStart();
-            if (s.Length > 0 && "=+-@".Contains(s[0])) value = "'" + value;
-            return "\"" + value.Replace("\"", "\"\"") + "\"";
+            n++;
+            for (int j = 0; j < row.Length; j++)
+            {
+                var cell = sheet.Cell(n, j + 1);
+                switch (row[j])
+                {
+                    case int number: cell.Value = number; break;
+                    case double percent: cell.Value = percent / 100; cell.Style.NumberFormat.Format = "0.00%"; break;
+                    case string text: cell.Value = text; break;
+                }
+            }
         }
-        string content = excel ? """
- <?xml version="1.0" encoding="utf-8"?>
- <?mso-application progid="Excel.Sheet"?>
- <Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet"><Worksheet ss:Name="Reservations"><Table>
- """ + string.Concat(data.Select(row => "<Row>" + string.Concat(row.Select(v => "<Cell><Data ss:Type=\"String\">" + SecurityElement.Escape(v) + "</Data></Cell>")) + "</Row>")) + "</Table></Worksheet></Workbook>" :
-        string.Join("\r\n", data.Select(row => string.Join(",", row.Select(Quote))));
-        return "data:" + (excel ? "application/xml" : "text/csv") + ";base64," + Convert.ToBase64String(Encoding.UTF8.GetBytes(content));
+        var header = sheet.Range(1, 1, 1, 10);
+        header.Style.Font.Bold = true;
+        header.Style.Font.FontColor = XLColor.White;
+        header.Style.Fill.BackgroundColor = XLColor.FromHtml("#19282B");
+        sheet.Row(1).Height = 24;
+        sheet.Columns(1, 4).Width = 28;
+        sheet.Columns(5, 9).Width = 21;
+        sheet.Column(10).Width = 55;
+        sheet.Cell(2, 10).Style.Alignment.WrapText = true;
+        sheet.Row(2).Height = 54;
+        sheet.SheetView.FreezeRows(1);
+        sheet.Range(1, 1, n, 10).SetAutoFilter();
+        using var stream = new MemoryStream();
+        book.SaveAs(stream);
+        return stream.ToArray();
+    }
+
+    public static byte[] SpreadsheetXml(IEnumerable<object?[]> rows)
+    {
+        XNamespace ss = "urn:schemas-microsoft-com:office:spreadsheet";
+        XElement Cell(object? v) => new(ss + "Cell", new XElement(ss + "Data",
+            new XAttribute(ss + "Type", v is int or double ? "Number" : "String"), v));
+        var table = new XElement(ss + "Table", rows.Select(row => new XElement(ss + "Row", row.Select(Cell))));
+        var document = new XDocument(new XProcessingInstruction("mso-application", "progid=\"Excel.Sheet\""),
+            new XElement(ss + "Workbook", new XAttribute(XNamespace.Xmlns + "ss", ss),
+                new XElement(ss + "Worksheet", new XAttribute(ss + "Name", "AirPlay"), table)));
+        using var stream = new MemoryStream();
+        document.Save(stream);
+        return stream.ToArray();
     }
 }

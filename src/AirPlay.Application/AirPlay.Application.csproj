@@ -2,6 +2,7 @@
 
 <ItemGroup>
 <ProjectReference Include="../AirPlay.Domain/AirPlay.Domain.csproj"/>
+<PackageReference Include="ClosedXML" Version="0.105.0"/>
 
 
 </ItemGroup></Project>

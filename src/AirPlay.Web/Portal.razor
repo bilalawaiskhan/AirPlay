@@ -428,12 +428,13 @@ else{<button @onclick='()=>Rate(a.Key,"Helpful")'>Helpful</button>}
 <label>Sport<select @bind="reportSport"><option value="0">All sports</option>@foreach(var s in sports){<option value="@s.Id">@s.Name</option>}</select></label>
 <label>Booking status<select @bind="reportStatus"><option value="">All</option>@foreach(var status in new[]{"Pending","Confirmed","Completed","Expired","Cancelled","Rejected","No-show"}){<option>@status</option>}</select></label>
 <label>Booking department<input @bind="department"/></label>
-<label>Match activity<select @bind="matchState"><option value="">All</option><option>Cancelled</option><option>Scheduled or played</option></select></label>
-<label>Group by<select @bind="interval"><option>Daily</option><option>Weekly</option><option>Monthly</option></select></label>
+<label>Match activity<select aria-label="Match activity" @bind="matchState"><option value="">All</option><option>Cancelled</option><option>Scheduled or played</option></select></label>
+<label>Group by<select aria-label="Group by" @bind="interval"><option>Daily</option><option>Weekly</option><option>Monthly</option></select></label>
 <button @onclick="ApplyReport">Apply filters</button><button @onclick="ResetReport">Reset filters</button>
 @if(DraftFilter()!=applied){<p role="status">Apply changes to update charts and downloads.</p>}
-<button class="btn" disabled="@(data==null)" @onclick="DownloadCsv">CSV</button>
-<a class="btn" download="AirPlay.xml" href="@Export.Download(report.Concat(trends),true)">Excel XML</a>
+<button class="btn" disabled="@(data==null)" @onclick='()=>DownloadReport("csv")'>CSV</button>
+<button class="btn" disabled="@(data==null)" @onclick='()=>DownloadReport("xlsx")'>Excel</button>
+<button class="btn" disabled="@(data==null)" @onclick='()=>DownloadReport("xml")'>Excel XML</button>
 }
 <p>@period · @report.Sum(r=>r.Count) bookings · @report.Where(r=>r.Status=="No-show").Sum(r=>r.Count) no-shows</p>
 @if(applied.Interval!="Daily"){<p>Dates mark the start of each @(applied.Interval=="Weekly"?"week (Monday)":"month"). Only selected days count.</p>}

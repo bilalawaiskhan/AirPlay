@@ -16,9 +16,10 @@ public partial class Portal
     List<ReportRow> report => data?.Totals ?? [];
     List<ReportRow> trends => data?.Trends ?? [];
     List<FacilityUsage> usage => data?.Usage ?? [];
-    string period => $"{applied.From:dd MMM yyyy} – {applied.Through:dd MMM yyyy} PKT · {applied.Interval} · " +
-        string.Join(" · ", new[] { venues.Find(v => v.Id == applied.Venue)?.Name, sports.Find(s => s.Id == applied.Sport)?.Name,
-            applied.Status, applied.Department, applied.Match }.Where(x => !string.IsNullOrEmpty(x)));
+    string period => string.Join(" · ", new[] {
+        $"{applied.From:dd MMM yyyy} – {applied.Through:dd MMM yyyy} PKT", applied.Interval,
+        venues.Find(v => v.Id == applied.Venue)?.Name, sports.Find(s => s.Id == applied.Sport)?.Name,
+        applied.Status, applied.Department, applied.Match }.Where(x => !string.IsNullOrEmpty(x)));
     Weights weights = new();
     ReportFilter DraftFilter() => new(fromDate, through, reportVenue, reportSport, reportStatus, department.Trim(), matchState, interval);
     async Task ApplyReport()
@@ -49,7 +50,7 @@ public partial class Portal
         var snapshot = await ReportData.Read(db, me!, applied);
         if (snapshot.Filter == applied) data = snapshot;
     }
-    async Task DownloadCsv()
+    async Task DownloadReport(string format)
     {
         var snapshot = data;
         if (snapshot == null || snapshot.Filter != applied) return;
@@ -60,8 +61,15 @@ public partial class Portal
             await Actor(db);
             Require(admin);
             var rows = ReportTable.Rows(scope, snapshot.Totals, snapshot.Trends, snapshot.Usage);
-            using var stream = new DotNetStreamReference(new MemoryStream(ReportTable.Csv(rows)));
-            await JS.InvokeVoidAsync("downloadReport", "AirPlay.csv", "text/csv;charset=utf-8", stream);
+            var (bytes, mime) = format switch
+            {
+                "csv" => (ReportTable.Csv(rows), "text/csv;charset=utf-8"),
+                "xlsx" => (Export.Workbook(rows), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"),
+                "xml" => (Export.SpreadsheetXml(rows), "application/xml"),
+                _ => throw new Refused("Choose an export format.")
+            };
+            using var stream = new DotNetStreamReference(new MemoryStream(bytes));
+            await JS.InvokeVoidAsync("downloadReport", "AirPlay." + format, mime, stream);
         }
         catch (Refused e) { data = null; message = e.Message; }
         catch (Exception e) { Log.LogError(e, "Report export failed"); message = "Could not download the report."; }

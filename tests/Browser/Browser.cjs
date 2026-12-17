@@ -101,7 +101,16 @@ try{
  await a.getByLabel('Match activity',{exact:true}).selectOption('Scheduled or played');
  await click(a,'Apply filters');await a.getByText('Bookings by week',{exact:true}).waitFor();
  await a.getByText('Confirmed · 1',{exact:false}).first().waitFor();
- for(const kind of ['CSV','Excel XML']){const download=a.waitForEvent('download');await a.getByText(kind,{exact:true}).click();const file=await download;const path=await file.path();if(!require('fs').readFileSync(path,'utf8').includes('Demo court'))throw Error('Missing court');}console.log('Reports exported');
+ for(const kind of ['CSV','Excel','Excel XML']){
+   const download=a.waitForEvent('download');
+   await a.getByText(kind,{exact:true}).click();
+   const file=await download;
+   const bytes=require('fs').readFileSync(await file.path());
+   if(kind==='Excel'){
+     if(!file.suggestedFilename().endsWith('.xlsx')||!bytes.includes(Buffer.from('xl/workbook.xml')))throw Error('Invalid workbook');
+   }else if(!bytes.includes(Buffer.from('Demo court'))||!bytes.includes(Buffer.from('Bookings by week')))throw Error('Missing filtered results');
+ }
+ console.log('CSV, Excel and SpreadsheetML exported');
  await a.getByText('Recommendation weights',{exact:true}).click();
  await fill(a,'Availability','101');await rejected(a,'Update weights','weights between');
  await fill(a,'Availability','25');await click(a,'Update weights');await saved(a);

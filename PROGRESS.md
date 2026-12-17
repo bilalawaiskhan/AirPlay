@@ -90,3 +90,6 @@ Release build and ReportFilters SQL test passed for combined criteria, match inc
 
 ## Phase 11 — Stream scoped CSV reports after rechecking administrator access
 Release build and both ReportTests passed, including Urdu text, quoted commas, formula-like text and numeric utilization. Export uses the displayed snapshot and identifies each series explicitly.
+
+## Phase 11 — Export typed Excel workbooks and retain SpreadsheetML downloads
+Release build, workbook round-trip test and Edge journey passed. Excel uses ClosedXML with typed numbers, formula-safe text and a frozen filter header. Edge tested all formats after changing the match and weekly filters. Explicit selector labels fixed the initial browser timeout.

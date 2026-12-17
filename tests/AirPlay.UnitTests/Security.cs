@@ -13,9 +13,15 @@ public class Security
     public void SafeExports()
     {
         var row = new ReportRow("=3+4", "A&B", "Completed", 1, 60);
-        string Content(bool xml) => System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(Export.Download([row], xml).Split(',')[1]));
-        Assert.Contains("'=3+4", Content(false));
-        Assert.Contains("A&amp;B", Content(true));
+        var rows = ReportTable.Rows("PKT", [row], [], [new(1, "Court", 60, 120, 60)]);
+        Assert.Contains("'=3+4", System.Text.Encoding.UTF8.GetString(ReportTable.Csv(rows)));
+        Assert.Contains("A&amp;B", System.Text.Encoding.UTF8.GetString(Export.SpreadsheetXml(rows)));
+        using var book = new ClosedXML.Excel.XLWorkbook(new MemoryStream(Export.Workbook(rows)));
+        var sheet = book.Worksheet("AirPlay");
+        Assert.False(sheet.Cell("B3").HasFormula);
+        Assert.Equal("=3+4", sheet.Cell("B3").GetString());
+        Assert.Equal(60d, sheet.Cell("F3").GetDouble());
+        Assert.Equal(0.5, sheet.Cell("I4").GetDouble());
     }
     [Fact]
     public void RestrictionsExpire()
