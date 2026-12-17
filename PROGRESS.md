@@ -111,3 +111,6 @@ ScheduleIndexes adds three indexes without deleting data. Release build and both
 
 ## Phase 12 — Isolate match drafts and recheck chat access on every action
 Release build passed with zero warnings. All 82 unit and 54 integration tests passed, including ChatPrivacyAfterChanges. Edge verified roster field isolation, private chat, bookings, moderation, downloads and sign-out. EF found no pending model changes.
+
+## Phase 12 — Verify seeded post-match corrections and navigation workflows in Edge
+The expanded seeded journey passed public join and leave, closed chat access, invitation decline, notification reads, announcement publish and withdrawal, report reset, all four attendance states and an organizer draw corrected by an administrator. The fixture runs only in the optional empty demo seed. The scan covered all 25 role destinations and login. No stock template pages or sample endpoints were found. See docs/Validation.md for scope and remaining limits.

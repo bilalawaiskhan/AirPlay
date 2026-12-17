@@ -15,7 +15,7 @@ $env:Demo='true'
 dotnet run --project src/AirPlay.Web --no-build --urls https://localhost:7264
 ```
 
-For optional fictional data set `$env:SeedDemo='true'` before launching with Demo enabled. This only seeds when both users and venues are empty. It creates three fictional students, two venues, a team invitation and a public game tomorrow. Skip it to demonstrate onboarding manually. Roles are initialized at startup after migrations.
+For optional fictional data set `$env:SeedDemo='true'` before launching with Demo enabled. This only seeds when both users and venues are empty. It creates three fictional students, two venues, a team invitation, a public game tomorrow and a completed game for testing attendance and results. Skip it to demonstrate onboarding manually. Roles are initialized at startup after migrations.
 
 Open https://localhost:7264. Development sign-in is opt-in and intended for loopback on a disposable database only. Use Admin first, then Facilities and Manage facility. Set a name and save the defaults to create a ten-player futsal venue. Use separate browser profiles for Student and Player2. Each needs a department, degree and semester. See [demo and design notes](docs/Guide.md). Remove Demo from the environment when done. Never share a demo database with production.
 

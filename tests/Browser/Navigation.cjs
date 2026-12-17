@@ -34,6 +34,12 @@ const assert=require('node:assert/strict');
    await p.locator('main:focus').waitFor();
    await p.addScriptTag({content:axe.source});
    const pages=['Dashboard','Facilities','Bookings','Matches','Teams','Players','Inbox','Recommendations','Announcements','Support','Profile'];
+   const click=async label=>p.getByRole('button',{name:label,exact:true}).first().click();
+   const saved=async()=>{
+    const status=p.locator('.alert').filter({hasText:'Saved successfully.'});
+    await status.getByRole('button',{name:'Dismiss'}).click();
+    await status.waitFor({state:'hidden'});
+   };
    if(role==='Admin')pages.push('Sports','Reports','Audit');
    else for(const tab of ['Sports','Reports','Audit'])assert.equal(await p.locator('header').getByText(tab,{exact:true}).count(),0);
    for(const name of pages){
@@ -43,7 +49,58 @@ const assert=require('node:assert/strict');
     if(name!=='Dashboard')await p.getByRole('heading',{level:1,name,exact:true}).waitFor();
     assert.equal(await p.locator('main h1').count(),1);
     await scan(name);
+    if(role==='Student'&&name==='Matches'){
+     await click('Join / waitlist');await saved();
+     const upcoming=p.locator('article').filter({hasText:'Afternoon five'});
+     await upcoming.locator('.tag').filter({hasText:'Joined'}).waitFor();
+     const toggle=upcoming.getByRole('button',{name:'Match chat'});
+     await toggle.click();
+     await p.getByLabel('Message',{exact:true}).fill('Unsent draft');
+     await toggle.click();await toggle.click();
+     assert.equal(await p.getByLabel('Message',{exact:true}).inputValue(),'Unsent draft');
+     await click('Leave');await saved();
+     await upcoming.locator('.tag').filter({hasText:'Left'}).waitFor();
+     await toggle.waitFor({state:'detached'});
+    }
+    if(name==='Matches'){
+     const past=p.locator('article').filter({hasText:'Yesterday’s game'});
+     await past.getByText('Roster',{exact:true}).click();
+     const roster=past.locator('details').filter({hasText:'Roster'});
+     for(const mark of role==='Student'?['Absent','Excused','Unrecorded','Present']:['Excused']){
+      await roster.getByRole('button',{name:mark,exact:true}).first().click();
+      await saved();
+      await roster.locator('button:disabled').filter({hasText:mark}).first().waitFor();
+     }
+     await past.getByText('Record result',{exact:true}).click();
+     const score=past.getByLabel('Final score',{exact:false});
+     if(role==='Admin')assert.equal(await score.inputValue(),'2-2');
+     await score.fill(role==='Student'?'2-2':'3-2');
+     await past.getByLabel('Match notes',{exact:false}).fill('Tested after full time');
+     await click('Save result');await saved();
+     await past.getByText(role==='Student'?'Draw':'Blue wins',{exact:false}).waitFor();
+     console.log(role,'post-match attendance and score verified');
+    }
+    if(role==='Student'&&name==='Inbox'){
+     await click('Decline');await saved();
+     await p.getByText('Received invitations',{exact:true}).click();
+     await p.getByText('To you · Declined',{exact:false}).first().waitFor();
+     await click('Mark all read');await saved();
+     await p.getByRole('button',{name:'Inbox, 0 unread'}).waitFor();
+    }
+    if(role==='Admin'&&name==='Announcements'){
+     await p.getByLabel('Title',{exact:true}).fill('Test announcement');
+     await p.getByLabel('Body',{exact:true}).fill('Facility hours update');
+     await click('Publish / schedule');await saved();
+     await click('Withdraw');await saved();
+     await p.getByRole('button',{name:'Withdraw',exact:true}).waitFor({state:'detached'});
+    }
+    if(role==='Admin'&&name==='Reports'){
+     await click('Reset filters');
+     await p.getByText('Bookings by day',{exact:true}).first().waitFor();
+    }
    }
+   await click('Contact support ↗');
+   await p.getByRole('heading',{level:1,name:'Support'}).waitFor();
    console.log(role,pages.length,'destinations checked');
    await p.close();
   }

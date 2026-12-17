@@ -1,6 +1,6 @@
 ﻿# AirPlay validation record
 
-The Phase 11 Release build passed with zero warnings and zero errors. The local run passed 82 unit tests and 49 SQL Server integration tests with no skips. The headless Edge journey passed using the Development provider on port 7265. Each run migrates fresh LocalDB databases. No existing application records are required.
+The Phase 12 Release build passed with zero warnings and zero errors. The local run passed 82 unit tests and 54 SQL Server integration tests with no skips. The headless Edge journey passed using the Development provider on port 7265. Each run migrates fresh LocalDB databases. No existing application records are required.
 
 | Area | Verified cases |
 | --- | --- |
@@ -13,9 +13,20 @@ The Phase 11 Release build passed with zero warnings and zero errors. The local 
 | Phase 10 SQL | Joined-seat attendance corrections, result ownership and timing, personal totals, dashboard and history authorization, booking pauses, case closure, generated audit keys, audit edit and deletion rejection |
 | Phase 10 Edge | Campus overview, student history, private case assignment and closure, booking pause and early restoration |
 | Phase 11 reports | Admin authorization, daily and weekly charts, combined filters, monthly totals, feedback scope, utilization, CSV escaping, typed workbook round trip and filtered downloads in Edge |
+| Recommendations and results | Weight bounds, preference ranking, goalkeeper split and team sizes, score syntax, CSV and XML encoding |
+| Phase 12 authorization | Missing and expired claims, changed security stamps, revoked administrator access, private chat reports after removal, hidden messages and cancelled bookings |
+| Phase 12 contention | One winner among six booking contenders, one remaining match place among five invitation acceptances and four unique expiry notices after three concurrent worker ticks |
+| Phase 12 seeded Edge | Public join and leave, draft retention, loss of chat access after leaving, team invitation decline, notification reads, announcement publish and withdrawal, report reset, organizer attendance changes and score entry, administrator corrections |
 
 The SQL fixture in `AccuracyAcrossLocalMidnightAndMonthEnd` covers 28 February and 1 March 2026 PKT. It places one booking before the range and one at the exclusive end. The five included bookings total 300 minutes. One cancellation and one no-show leave 180 confirmed or completed minutes. A recorded one-hour closure leaves 2,820 available minutes, producing 6.38% utilization. The Completed filter retains two bookings and 120 minutes. Separate unit tests cover overlapping closures and a zero denominator.
-| Recommendations and results | Weight bounds, preference ranking, goalkeeper split and team sizes, score syntax, CSV and XML encoding |
+
+## Database and performance review
+
+Booking overlap checks run under a transaction-owned application lock in the write paths. The unique booking per match and player per roster indexes complement the interval and single-roster check constraints. The lock serializes unrelated writes too. Measure contention under representative traffic before increasing deployment size.
+
+The additive ScheduleIndexes migration indexes booking start and end plus non-null seat expiration times. Verify index selection with actual SQL execution plans on deployment data. EF reported no outstanding model changes. No database reset was used.
+
+The reminder worker now loads due match memberships in a single projection. WorkerQueryTests uses an EF command interceptor on a fresh LocalDB database. The first tick issued five reader commands for both one and twenty due matches with one joined member each. A second tick produced no duplicates. This scenario excludes announcements and pending reservation expiry. Command counts do not measure production latency. The 12-second portal refresh still reloads multiple lists and administrative reports.
 
 The browser suite caught a closure reason reused in a booking rejection. It now checks that the second action refuses a blank reason after a successful closure.
 
@@ -39,5 +50,7 @@ Install the test-only packages with `npm.cmd install --prefix .local playwright-
 
 The navigation check visits login, 11 student destinations and 14 admin destinations. It checks document overflow at 320, 390, 768 and 1280 CSS pixels, keyboard skip navigation, More menu activation, page headings, student navigation isolation and uncaught page errors. It runs axe-core WCAG 2.0 and 2.1 A/AA rules at 390 pixels for login and students and 1280 pixels for administrators. Automated results do not certify WCAG conformance or cover every expanded state.
 
+The initial run reported 26 instances of contrast and accessible-name issues on shared controls. The final run reported zero violations in the selected rules and no document overflow. The completed match in the optional demo fixture exercised all four attendance states, a 2–2 draw and a 3–2 correction. The ordinary onboarding journey uses a separate empty database. A source inventory found no stock Counter, WeatherForecast, Class1 or sample HTTP template files to remove.
+
 ## Limits
-This run does not verify Google consent and callbacks with real credentials, external SMTP delivery, every production configuration, all post-match administrative actions, accessibility, load or multi-instance operation. The browser journey uses demo accounts. See PROGRESS.md for outstanding feature work.
+The browser journeys use demo accounts. Real Google consent and callbacks, external SMTP delivery, exhaustive combinations of control states, manual screen-reader checks, production load and multi-instance operation remain unverified. See PROGRESS.md for outstanding feature work.

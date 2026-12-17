@@ -49,6 +49,19 @@ public static class Bootstrap
             await Rosters.Publish(db, captain, game);
             await db.SaveChangesAsync();
             await Rosters.Update(db, captain, team.Id, true, students[0].Id, "Invite");
+            var previous = start.AddDays(-2);
+            var finished = new Game
+            {
+                Title = "Demo • Yesterday’s game",
+                Booking = new Booking
+                {
+                    Owner = students[0], Venue = venue, SportId = venue.SportId, Start = previous,
+                    End = previous.AddHours(1), Status = "Completed", Purpose = "Public match", Reminded = true
+                },
+                Required = 2, Capacity = 2, Reminded = true
+            };
+            db.Seats.Add(new Seat { Game = finished, Player = students[0], Status = "Joined", Side = "Blue" });
+            db.Seats.Add(new Seat { Game = finished, Player = students[2], Status = "Joined", Side = "Green" });
             await db.SaveChangesAsync();
         }
         await tx.CommitAsync();
