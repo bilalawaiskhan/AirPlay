@@ -102,6 +102,29 @@ public sealed class ValidationSqlTests(ValidationDatabase database) : IClassFixt
     });
 
     [Fact]
+    public Task CircuitRejectsStaleIdentity() => Scenario(async (db, b) =>
+    {
+        await MakeAdmin(db);
+        admin.Email = "admin@students.au.edu.pk";
+        admin.EmailConfirmed = true;
+        admin.SecurityStamp = "current";
+        await db.SaveChangesAsync();
+        long expires = DateTime.UtcNow.AddMinutes(1).Ticks;
+        Task<Player> Verify(long end, string stamp = "current") => SessionAccess.Verify(db, admin.Id, stamp, end, true);
+        Assert.Equal(admin.Id, (await Verify(expires)).Id);
+        await Assert.ThrowsAsync<Refused>(() => Verify(0));
+        await Assert.ThrowsAsync<Refused>(() => Verify(long.MaxValue));
+        await Assert.ThrowsAsync<Refused>(() => Verify(DateTime.UtcNow.AddMinutes(-1).Ticks));
+        await Assert.ThrowsAsync<Refused>(() => Verify(expires, "previous"));
+        admin.Until = DateTime.UtcNow.AddMinutes(1);
+        await Assert.ThrowsAsync<Refused>(() => Verify(expires));
+        admin.Until = null;
+        db.UserRoles.Remove(await db.UserRoles.SingleAsync());
+        await db.SaveChangesAsync();
+        await Assert.ThrowsAsync<Refused>(() => Verify(expires));
+    });
+
+    [Fact]
     public Task AttendanceCorrections() => Scenario(async (db, b) =>
     {
         var seat = new Seat { Player = other, Game = new Game { Booking = b }, Status = "Joined" };

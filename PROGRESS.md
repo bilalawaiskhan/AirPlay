@@ -96,3 +96,6 @@ Release build, workbook round-trip test and Edge journey passed. Excel uses Clos
 
 ## Phase 11 — Verify report accuracy across PKT date boundaries and month end
 Release build passed without warnings, 82 unit tests and 49 SQL tests passed, Edge downloaded all three formats, and EF found no pending changes. The controlled two-day fixture produced 180 reserved minutes over 2,820 available minutes. See docs/Validation.md for reconciliation and docs/Guide.md for interpretation. Production load and historical schedule reconstruction remain unverified.
+
+## Phase 12 — Reject stale circuit identities, expired sessions and revoked roles
+Baseline Release suite passed 82 unit and 49 SQL tests. CircuitRejectsStaleIdentity then passed on LocalDB for valid, missing, out-of-range and expired lifetimes, changed stamps, suspension and role removal. Cookie validation also requires the signed expiry claim.

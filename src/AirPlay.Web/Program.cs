@@ -26,7 +26,9 @@ services.ConfigureApplicationCookie(o =>
     {
         var manager = c.HttpContext.RequestServices.GetRequiredService<SignInManager<Player>>();
         var user = await manager.ValidateSecurityStampAsync(c.Principal);
-        if (user == null || !Rules.Allowed(user.Email, user.EmailConfirmed) || user.Suspended() || (!dev && user.UserName!.StartsWith("demo-"))) c.RejectPrincipal();
+        if (user == null || !Rules.Allowed(user.Email, user.EmailConfirmed) || user.Suspended() || (!dev && user.UserName!.StartsWith("demo-"))
+            || !long.TryParse(c.Principal?.FindFirstValue("airplay-expiry"), out var expiry)
+            || expiry <= DateTime.UtcNow.Ticks || expiry > DateTime.MaxValue.Ticks) c.RejectPrincipal();
     };
 });
 if (google) services.AddAuthentication().AddGoogle(o =>

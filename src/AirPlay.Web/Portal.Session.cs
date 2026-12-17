@@ -25,7 +25,8 @@ public partial class Portal
         var principal = (await Auth.GetAuthenticationStateAsync()).User;
         id = principal.FindFirstValue(ClaimTypes.NameIdentifier) ?? "";
         stamp = principal.FindFirstValue("AspNet.Identity.SecurityStamp") ?? "";
-        if (long.TryParse(principal.FindFirstValue("airplay-expiry"), out var ticks)) expires = new DateTime(ticks, DateTimeKind.Utc);
+        long.TryParse(principal.FindFirstValue("airplay-expiry"), out expires);
+        admin = principal.IsInRole("Administrator");
         await Refresh();
         Updates.Changed += OnChanged; _ = Poll(stop.Token);
     }
@@ -36,14 +37,8 @@ public partial class Portal
     }
     void OnChanged() { _ = InvokeAsync(async () => { if (!busy && !stop.IsCancellationRequested) { await Refresh(); StateHasChanged(); } }); }
     public void Dispose() { Updates.Changed -= OnChanged; stop.Cancel(); stop.Dispose(); }
-    async Task<Player> Actor(Store db)
-    {
-        var user = await db.Users.SingleAsync(p => p.Id == id);
-        Require(Rules.Allowed(user.Email, user.EmailConfirmed) && !user.Suspended() && user.SecurityStamp == stamp && expires > Now, "Session ended or restricted. Sign in again.");
-        admin = await (from ur in db.UserRoles join r in db.Roles on ur.RoleId equals r.Id where ur.UserId == id && r.Name == "Administrator" select ur).AnyAsync();
-        return user;
-    }
-    DateTime expires = DateTime.UtcNow.AddHours(4);
+    Task<Player> Actor(Store db) => SessionAccess.Verify(db, id, stamp, expires, admin);
+    long expires;
     bool refreshing;
     bool pendingRefresh;
     async Task Refresh()
