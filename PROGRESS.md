@@ -114,3 +114,6 @@ Release build passed with zero warnings. All 82 unit and 54 integration tests pa
 
 ## Phase 12 — Verify seeded post-match corrections and navigation workflows in Edge
 The expanded seeded journey passed public join and leave, closed chat access, invitation decline, notification reads, announcement publish and withdrawal, report reset, all four attendance states and an organizer draw corrected by an administrator. The fixture runs only in the optional empty demo seed. The scan covered all 25 role destinations and login. No stock template pages or sample endpoints were found. See docs/Validation.md for scope and remaining limits.
+
+## Phase 13 — Verify release SQL and published Production host on isolated LocalDB
+Clean source export restored with SDK 10.0.405 and EF 10.0.16. Release passed with zero warnings, 82 unit and 54 SQL integration tests passed without skips. Initial sqlcmd run identified QUOTED_IDENTIFIER requirements. With -I the shipped SQL applied twice to a new database and EF confirmed no outstanding migrations or model changes. Published HTTPS health, login without credentials, demo denial and empty users passed with demo flags deliberately enabled in Production. SQL Server warned about maximum Identity key widths. No existing database was reset.
