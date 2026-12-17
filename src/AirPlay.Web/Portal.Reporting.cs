@@ -29,7 +29,7 @@ public partial class Portal
     }
     async Task Trends(Store db, IQueryable<Booking> filtered, DateTime start, DateTime end)
     {
-        trends = await filtered.GroupBy(b => b.Start.AddHours(5).Hour).OrderByDescending(g => g.Count()).Select(g => new ReportRow("Start hour (PKT)", "", g.Key.ToString(), g.Count(), g.Sum(x => EF.Functions.DateDiffMinute(x.Start, x.End)))).ToListAsync();
+        trends = await Analytics.Charts(db, me!, filtered);
         var ids = filtered.Select(b => b.Id);
         var activities = db.Games.Where(g => ids.Contains(g.BookingId) && (matchState == "" || (matchState == "Cancelled" ? g.Cancelled : !g.Cancelled)));
         trends.AddRange(await activities.GroupBy(g => g.Cancelled).Select(g => new ReportRow("Matches", "", g.Key ? "Cancelled" : "Scheduled or played", g.Count(), 0)).ToListAsync());

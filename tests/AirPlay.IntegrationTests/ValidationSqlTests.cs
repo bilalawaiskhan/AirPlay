@@ -35,6 +35,19 @@ public sealed class ValidationSqlTests(ValidationDatabase database) : IClassFixt
     }
 
     [Fact]
+    public Task DashboardCharts() => Scenario(async (db, b) =>
+    {
+        await MakeAdmin(db);
+        db.Seats.Add(new Seat { Game = new Game { Booking = b }, Player = other, Status = "Joined" });
+        await db.SaveChangesAsync();
+        await Assert.ThrowsAsync<Refused>(() => Analytics.Charts(db, other, db.Bookings));
+        var rows = await Analytics.Charts(db, admin, db.Bookings);
+        Assert.Contains(new ReportRow("Start hour (PKT)", "", "10:00", 1, 60), rows);
+        Assert.Equal(1, rows.Single(r => r.Venue == "Joined seats by day").Count);
+        Assert.Equal(0, rows.Single(r => r.Venue == "Cancellations by play date").Count);
+    });
+
+    [Fact]
     public Task AttendanceCorrections() => Scenario(async (db, b) =>
     {
         var seat = new Seat { Player = other, Game = new Game { Booking = b }, Status = "Joined" };

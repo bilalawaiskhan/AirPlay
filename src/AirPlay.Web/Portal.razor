@@ -441,11 +441,18 @@ var percent=100.0*minutes/Math.Max(1,days*60*(v.Close-v.Open));
 <progress max="100" value="@percent" aria-label="Reserved hours"></progress><p>@percent.ToString("F1")% of scheduled hours reserved</p>
 @foreach(var r in rows){<p>@r.Sport · @r.Status · @r.Count (@r.Minutes min)</p>}</article>}
 </div>
-@if(page=="Reports"){
 <h2>Participation and trends</h2>
-<div class="grid">@foreach(var series in trends.GroupBy(x=>x.Venue)){
-<article><h3>@series.Key</h3>
-@foreach(var item in series){<p>@item.Sport @item.Status · @item.Count</p><progress max="@series.Max(x=>x.Count)" value="@item.Count" aria-label="@item.Status"></progress>}</article>}</div>
+@if(report.Count==0){<p>No reservations in this period.</p>}
+<div class="grid">
+@foreach(var series in trends.GroupBy(x=>x.Venue)){
+var peak=Math.Max(1,series.Max(x=>x.Count));
+<article class="report-chart"><h3>@series.Key</h3>
+@foreach(var item in series){
+<div><span>@item.Sport @item.Status</span><b>@item.Count</b></div>
+<progress max="@peak" value="@item.Count" aria-label="@($"{series.Key} {item.Sport} {item.Status}")"></progress>}
+</article>}
+</div>
+@if(page=="Reports"){
 <details><summary>Recommendation weights</summary>
 <label>Sport<input type="number" @bind="weights.Sport"/></label>
 <label>Availability<input type="number" @bind="weights.Availability"/></label>

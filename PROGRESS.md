@@ -78,3 +78,6 @@ Release build and CaseLifecycle SQL test passed. Edge verified private review, a
 
 ## Phase 10 — Record transactional admin changes and protect searchable audit history
 Release build passed with zero warnings or errors. All 80 unit and 46 LocalDB tests passed. EF reported no pending model changes. Edge verified the full journey including audit search, privacy, complaint closure, account history, booking restrictions and mobile overflow. Post-match corrections were tested through SQL services, not a browser. Only fresh databases were migrated. Direct SQL write permissions remain a deployment responsibility.
+
+## Phase 11 — Chart booking demand, participation and cancellations on the admin dashboard
+Release build and DashboardCharts LocalDB test passed. The charts count reservations by scheduled PKT start and joined seats by match date. Cancellations use scheduled play date because cancellation timestamps are unavailable.
