@@ -420,6 +420,7 @@ else{<button @onclick='()=>Rate(a.Key,"Helpful")'>Helpful</button>}
 
 @if(admin&&page is "Reports" or "Dashboard"){
 <h2>Facility usage</h2>
+<p>Confirmed and completed minutes divided by current opening hours less recorded closures. Historical schedules may differ.</p>
 @if(page=="Reports"){
 <label>From<input type="date" @bind="fromDate"/></label><label>Through<input type="date" @bind="through"/></label>
 <label>Facility<select @bind="reportVenue"><option value="0">All</option>@foreach(var v in venues){<option value="@v.Id">@v.Name</option>}</select></label>
@@ -433,12 +434,14 @@ else{<button @onclick='()=>Rate(a.Key,"Helpful")'>Helpful</button>}
 }
 <p>@period · @report.Sum(r=>r.Count) bookings · @report.Where(r=>r.Status=="No-show").Sum(r=>r.Count) no-shows</p>
 <div class="grid">
-@foreach(var v in venues.Where(v=>reportVenue==0||v.Id==reportVenue)){
-var rows=report.Where(r=>r.Venue==v.Name);
-var minutes=rows.Where(r=>r.Status is "Completed" or "Confirmed").Sum(r=>r.Minutes);
-var percent=100.0*minutes/Math.Max(1,days*60*(v.Close-v.Open));
+@foreach(var v in usage){
+var rows=report.Where(r=>r.VenueId==v.VenueId);
 <article><h3>@v.Name</h3>
-<progress max="100" value="@percent" aria-label="Reserved hours"></progress><p>@percent.ToString("F1")% of scheduled hours reserved</p>
+@if(v.Percent is double percent){
+<progress max="100" value="@Math.Min(100,percent)" aria-label="Reserved hours"></progress>
+<p>@percent.ToString("F1")% of available hours reserved</p>
+}else{<p>No available hours</p>}
+<p>@v.Reserved min reserved · @v.Available min available · @v.Blocked min closed</p>
 @foreach(var r in rows){<p>@r.Sport · @r.Status · @r.Count (@r.Minutes min)</p>}</article>}
 </div>
 <h2>Participation and trends</h2>

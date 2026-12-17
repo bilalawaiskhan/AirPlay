@@ -2,7 +2,10 @@
 using System.Security;
 namespace AirPlay;
 
-public record ReportRow(string Venue, string Sport, string Status, int Count, int Minutes);
+public record ReportRow(string Venue, string Sport, string Status, int Count, int Minutes)
+{
+    public int VenueId { get; init; }
+}
 public static class Export
 {
     public static string Download(IEnumerable<ReportRow> rows, bool excel)

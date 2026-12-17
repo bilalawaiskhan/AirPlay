@@ -8,7 +8,8 @@ namespace AirPlay.Web;
 public partial class Portal
 {
     DateTime fromDate = Local(DateTime.UtcNow).Date.AddDays(-30), through = Local(DateTime.UtcNow).Date.AddDays(7);
-    int reportVenue, days, reportSport;
+    int reportVenue, reportSport;
+    List<FacilityUsage> usage = [];
     string reportStatus = "", department = "", matchState = "";
     List<ReportRow> trends = [];
     string period = "";
@@ -18,13 +19,17 @@ public partial class Portal
     {
         if (!admin) return;
         if (weights.Id == 0) weights = await db.Weightss.SingleAsync();
-        if (through < fromDate || (through - fromDate).Days > 730) { message = "Select a valid range within two years."; report = []; trends = []; return; }
+        if (through < fromDate || (through - fromDate).Days > 730 || fromDate.Year < 2 || through.Year >= 9999) { message = "Select a valid range within two years."; report = []; trends = []; usage = []; period = ""; return; }
         var start = Utc(fromDate); var end = Utc(through.AddDays(1));
-        days = (end - start).Days; period = $"{fromDate:d} – {through:d}";
+        period = $"{fromDate:d} – {through:d}";
         var filtered = db.Bookings.Where(b => b.Start >= start && b.Start < end && (reportVenue == 0 || b.VenueId == reportVenue)
         && (reportSport == 0 || b.SportId == reportSport) && (reportStatus == "" || b.Status == reportStatus) && (department == "" || b.Owner.Department == department));
         report = await filtered
-        .GroupBy(b => new { Venue = b.Venue.Name, Sport = b.Sport.Name, b.Status }).Select(g => new ReportRow(g.Key.Venue, g.Key.Sport, g.Key.Status, g.Count(), g.Sum(b => EF.Functions.DateDiffMinute(b.Start, b.End)))).ToListAsync();
+        .GroupBy(b => new { b.VenueId, Venue = b.Venue.Name, Sport = b.Sport.Name, b.Status })
+        .Select(g => new ReportRow(g.Key.Venue, g.Key.Sport, g.Key.Status, g.Count(), g.Sum(b => EF.Functions.DateDiffMinute(b.Start, b.End))) { VenueId = g.Key.VenueId }).ToListAsync();
+        var closures = await db.Closures.Where(c => c.Start < end && c.End > start).ToListAsync();
+        usage = venues.Where(v => (reportVenue == 0 || v.Id == reportVenue) && (reportSport == 0 || v.SportId == reportSport))
+            .Select(v => FacilityUsage.Calculate(v, fromDate, through, closures, report)).ToList();
         await Trends(db, filtered, start, end);
     }
     async Task Trends(Store db, IQueryable<Booking> filtered, DateTime start, DateTime end)

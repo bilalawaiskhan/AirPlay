@@ -81,3 +81,6 @@ Release build passed with zero warnings or errors. All 80 unit and 46 LocalDB te
 
 ## Phase 11 — Chart booking demand, participation and cancellations on the admin dashboard
 Release build and DashboardCharts LocalDB test passed. The charts count reservations by scheduled PKT start and joined seats by match date. Cancellations use scheduled play date because cancellation timestamps are unavailable.
+
+## Phase 11 — Deduct recorded closures from available facility minutes
+Release build and UsageClipsAndMergesClosures passed. Clipped overlapping closures count once. A fully closed day has no percentage. Current opening hours and retained closures cannot reconstruct historical changes.
