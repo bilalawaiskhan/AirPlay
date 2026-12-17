@@ -1,6 +1,7 @@
 ﻿using AirPlay;
 using static AirPlay.Rules;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.JSInterop;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Components.Forms;
 namespace AirPlay.Web;
@@ -48,6 +49,24 @@ public partial class Portal
         var snapshot = await ReportData.Read(db, me!, applied);
         if (snapshot.Filter == applied) data = snapshot;
     }
+    async Task DownloadCsv()
+    {
+        var snapshot = data;
+        if (snapshot == null || snapshot.Filter != applied) return;
+        string scope = period;
+        try
+        {
+            await using var db = await Factory.CreateDbContextAsync();
+            await Actor(db);
+            Require(admin);
+            var rows = ReportTable.Rows(scope, snapshot.Totals, snapshot.Trends, snapshot.Usage);
+            using var stream = new DotNetStreamReference(new MemoryStream(ReportTable.Csv(rows)));
+            await JS.InvokeVoidAsync("downloadReport", "AirPlay.csv", "text/csv;charset=utf-8", stream);
+        }
+        catch (Refused e) { data = null; message = e.Message; }
+        catch (Exception e) { Log.LogError(e, "Report export failed"); message = "Could not download the report."; }
+    }
+
     Task SaveWeights() => Change("Weights", "Ranking", async (db, p) =>
     {
         var values = new[] { weights.Sport, weights.Availability, weights.Position, weights.Skill, weights.History, weights.Space };

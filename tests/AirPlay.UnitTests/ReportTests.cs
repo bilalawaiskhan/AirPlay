@@ -4,6 +4,19 @@ using Xunit;
 public class ReportTests
 {
     [Fact]
+    public void CsvPreservesUnicodeAndNeutralizesSpreadsheetInput()
+    {
+        var rows = ReportTable.Rows("PKT", [new ReportRow("  =1, \"ملتان\"", "Futsal", "Completed", 2, 90)],
+            [new ReportRow("Participation", "@x", "Present", 1, 0)], [new(1, "Court", 90, 120, 60)]);
+        var csv = System.Text.Encoding.UTF8.GetString(ReportTable.Csv(rows));
+        Assert.StartsWith("\uFEFF", csv);
+        Assert.Contains("\"'  =1, \"\"ملتان\"\"\"", csv);
+        Assert.Contains("\"'@x\"", csv);
+        Assert.Contains(",90,120,60,75,", csv);
+        Assert.Contains("\"Present\",1,,,,,", csv);
+    }
+
+    [Fact]
     public void UsageClipsAndMergesClosures()
     {
         var venue = new Venue { Id = 1, Open = 8, Close = 12 };

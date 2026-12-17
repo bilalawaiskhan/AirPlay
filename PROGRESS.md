@@ -87,3 +87,6 @@ Release build and UsageClipsAndMergesClosures passed. Clipped overlapping closur
 
 ## Phase 11 — Apply one reporting scope across totals, charts and facility usage
 Release build and ReportFilters SQL test passed for combined criteria, match inclusion, weekly grouping, dates, role and department isolation. Weekly labels use Monday. Feedback appears for date-only scopes since events lack a reliable booking link.
+
+## Phase 11 — Stream scoped CSV reports after rechecking administrator access
+Release build and both ReportTests passed, including Urdu text, quoted commas, formula-like text and numeric utilization. Export uses the displayed snapshot and identifies each series explicitly.

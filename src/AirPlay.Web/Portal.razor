@@ -9,6 +9,7 @@
 @inject AuthenticationStateProvider Auth
 @inject ILogger<Portal> Log
 @inject Updates Updates
+@inject Microsoft.JSInterop.IJSRuntime JS
 @inject ICourtTimes CourtTimes
 @inject IWebHostEnvironment Hosting
 @implements IDisposable
@@ -431,7 +432,7 @@ else{<button @onclick='()=>Rate(a.Key,"Helpful")'>Helpful</button>}
 <label>Group by<select @bind="interval"><option>Daily</option><option>Weekly</option><option>Monthly</option></select></label>
 <button @onclick="ApplyReport">Apply filters</button><button @onclick="ResetReport">Reset filters</button>
 @if(DraftFilter()!=applied){<p role="status">Apply changes to update charts and downloads.</p>}
-<a class="btn" download="AirPlay.csv" href="@Export.Download(report.Concat(trends),false)">CSV</a>
+<button class="btn" disabled="@(data==null)" @onclick="DownloadCsv">CSV</button>
 <a class="btn" download="AirPlay.xml" href="@Export.Download(report.Concat(trends),true)">Excel XML</a>
 }
 <p>@period · @report.Sum(r=>r.Count) bookings · @report.Where(r=>r.Status=="No-show").Sum(r=>r.Count) no-shows</p>
