@@ -1,6 +1,6 @@
 ﻿# AirPlay validation record
 
-The Phase 10 Release build passed with zero warnings and zero errors. The local run passed 80 unit tests and 46 SQL Server integration tests with no skips. A separate headless Edge journey uses the Development provider on port 7265. Each run migrates fresh LocalDB databases. No existing application records are required.
+The Phase 11 Release build passed with zero warnings and zero errors. The local run passed 82 unit tests and 49 SQL Server integration tests with no skips. The headless Edge journey passed using the Development provider on port 7265. Each run migrates fresh LocalDB databases. No existing application records are required.
 
 | Area | Verified cases |
 | --- | --- |
@@ -12,6 +12,9 @@ The Phase 10 Release build passed with zero warnings and zero errors. The local 
 | Administration | Required decision reasons, separate action fields, invalid registration corrections, suspension, session invalidation, blocked login, reactivation, report download content |
 | Phase 10 SQL | Joined-seat attendance corrections, result ownership and timing, personal totals, dashboard and history authorization, booking pauses, case closure, generated audit keys, audit edit and deletion rejection |
 | Phase 10 Edge | Campus overview, student history, private case assignment and closure, booking pause and early restoration |
+| Phase 11 reports | Admin authorization, daily and weekly charts, combined filters, monthly totals, feedback scope, utilization, CSV escaping, typed workbook round trip and filtered downloads in Edge |
+
+The SQL fixture in `AccuracyAcrossLocalMidnightAndMonthEnd` covers 28 February and 1 March 2026 PKT. It places one booking before the range and one at the exclusive end. The five included bookings total 300 minutes. One cancellation and one no-show leave 180 confirmed or completed minutes. A recorded one-hour closure leaves 2,820 available minutes, producing 6.38% utilization. The Completed filter retains two bookings and 120 minutes. Separate unit tests cover overlapping closures and a zero denominator.
 | Recommendations and results | Weight bounds, preference ranking, goalkeeper split and team sizes, score syntax, CSV and XML encoding |
 
 The browser suite caught a closure reason reused in a booking rejection. It now checks that the second action refuses a blank reason after a successful closure.

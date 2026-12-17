@@ -93,3 +93,6 @@ Release build and both ReportTests passed, including Urdu text, quoted commas, f
 
 ## Phase 11 — Export typed Excel workbooks and retain SpreadsheetML downloads
 Release build, workbook round-trip test and Edge journey passed. Excel uses ClosedXML with typed numbers, formula-safe text and a frozen filter header. Edge tested all formats after changing the match and weekly filters. Explicit selector labels fixed the initial browser timeout.
+
+## Phase 11 — Verify report accuracy across PKT date boundaries and month end
+Release build passed without warnings, 82 unit tests and 49 SQL tests passed, Edge downloaded all three formats, and EF found no pending changes. The controlled two-day fixture produced 180 reserved minutes over 2,820 available minutes. See docs/Validation.md for reconciliation and docs/Guide.md for interpretation. Production load and historical schedule reconstruction remain unverified.

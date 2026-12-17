@@ -67,6 +67,41 @@ public sealed class ValidationSqlTests(ValidationDatabase database) : IClassFixt
     });
 
     [Fact]
+    public Task AccuracyAcrossLocalMidnightAndMonthEnd() => Scenario(async (db, b) =>
+    {
+        await MakeAdmin(db);
+        var day = new DateTime(2026, 2, 28);
+        DateTime At(int minutes) => Rules.Utc(day.AddMinutes(minutes));
+        venue.Open = 0; venue.Close = 24;
+        b.Start = At(0); b.End = At(60);
+        Booking Row(int minute, string status) => new()
+        {
+            Venue = venue, Owner = owner, SportId = 1, Start = At(minute), End = At(minute + 60), Status = status
+        };
+        db.AddRange(Row(-60, "Confirmed"), Row(60, "Cancelled"), Row(120, "No-show"),
+            Row(1440, "Completed"), Row(1500, "Completed"), Row(2880, "Confirmed"));
+        db.Closures.Add(new Closure { Venue = venue, Start = At(1380), End = At(1440) });
+        db.Ratings.Add(new Rating { Player = owner, Target = "M1", Choice = "Helpful", Created = At(45) });
+        await db.SaveChangesAsync();
+        var scope = new ReportFilter(day, day.AddDays(1), Interval: "Monthly");
+        var result = await ReportData.Read(db, admin, scope);
+        Assert.Equal(5, result.Totals.Sum(x => x.Count));
+        Assert.Equal(300, result.Totals.Sum(x => x.Minutes));
+        Assert.Equal(1, result.Totals.Single(x => x.Status == "No-show").Count);
+        Assert.Equal(new[] { 3, 2 }, result.Trends.Where(x => x.Venue == "Bookings by month").Select(x => x.Count));
+        Assert.Equal(1, result.Trends.Where(x => x.Venue == "Cancellations by play date").Sum(x => x.Count));
+        Assert.Equal(1, result.Trends.Single(x => x.Venue == "Feedback (all venues)").Count);
+        var usage = Assert.Single(result.Usage);
+        Assert.Equal(2820, usage.Available);
+        Assert.Equal(180, usage.Reserved);
+        Assert.Equal(6.38, Math.Round(usage.Percent!.Value, 2));
+        var filtered = await ReportData.Read(db, admin, scope with { Status = "Completed" });
+        Assert.Equal(2, Assert.Single(filtered.Totals).Count);
+        Assert.Equal(120, Assert.Single(filtered.Usage).Reserved);
+        Assert.DoesNotContain(filtered.Trends, x => x.Venue.StartsWith("Feedback"));
+    });
+
+    [Fact]
     public Task AttendanceCorrections() => Scenario(async (db, b) =>
     {
         var seat = new Seat { Player = other, Game = new Game { Booking = b }, Status = "Joined" };
