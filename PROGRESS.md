@@ -120,3 +120,6 @@ Clean source export restored with SDK 10.0.405 and EF 10.0.16. Release passed wi
 
 ## Phase 13 — Add a timed FYP demonstration with isolated fictional data
 Documented a fresh database per rehearsal, student and administrator roles, public and private games, attendance corrections and technical defense. Checked fixture identities, dates, invitations and approval settings against Bootstrap. The timed presentation is a suggested manual sequence.
+
+## Phase 13 — Launch a persistent local demo and inspect saved records
+Tested RunDemo.cmd beside the published web folder and AirPlay.sql. HTTPS login offered Development access. Read-only Inspect.sql returned three students, two courts, two games, five seats and two notices. The launcher saves its generated database name beside the application. Keep this folder local.
