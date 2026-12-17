@@ -1,4 +1,4 @@
-﻿using AirPlay;
+using AirPlay;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Authentication;
@@ -62,7 +62,7 @@ app.MapGet("/login", (HttpContext c, Microsoft.AspNetCore.Antiforgery.IAntiforge
     return Results.Content($"""
  <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>AirPlay | Air University sports</title><link rel="icon" href="/mark.svg"><link rel="stylesheet" href="/air.css"></head>
  <body class="home" id="home">
- <header class="top"><a class="brand" href="/" aria-label="AirPlay home">AirPlay<img width="32" height="32" alt="" src="/mark.svg"/></a><nav aria-label="Explore"><a class="selected" href="#home">Home</a><a href="#play">How it works</a><a href="#help">FAQs</a></nav>
+ <header class="top"><a class="brand" href="/" aria-label="AirPlay home">AirPlay<img width="32" height="32" alt="" src="/air-university.png"/></a><nav aria-label="Explore"><a class="selected" href="#home">Home</a><a href="#play">How it works</a><a href="#help">FAQs</a></nav>
  <a class="btn" href="#signin">Sign in <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a></header>
  <main>
  <div class="showcase"><div class="action-shot" aria-hidden="true"><span>AirPlay</span><img src="/save.jpg" alt="" fetchpriority="high"/></div>

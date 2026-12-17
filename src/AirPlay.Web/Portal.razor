@@ -1,4 +1,4 @@
-﻿@using AirPlay
+@using AirPlay
 @using static AirPlay.Rules
 @using Microsoft.EntityFrameworkCore
 @using Microsoft.AspNetCore.Components.Forms
@@ -18,7 +18,7 @@
 else{
 <div class="workspace @(page=="Dashboard"?"home":"inside")">
 <a class="skip-link" href="#content" @onclick:preventDefault @onclick="async ()=>await mainContent.FocusAsync()">Skip to content</a>
-<header tabindex="-1" @ref="pageTop" class="top" @key="page"><a class="brand" href="/" aria-label="AirPlay home">AirPlay<img width="32" height="32" alt="" src="/mark.svg"/></a>
+<header tabindex="-1" @ref="pageTop" class="top" @key="page"><a class="brand" href="/" aria-label="AirPlay home">AirPlay<img width="32" height="32" alt="" src="/air-university.png"/></a>
 <nav aria-label="Main navigation">
 @foreach(var tab in Tabs.Take(5)){<button class="@(page==tab?"selected":"")" @onclick="()=>Go(tab)">@tab</button>}
 <details class="extra"><summary class="@(Tabs.Skip(5).Contains(page)?"selected":"")">More</summary>

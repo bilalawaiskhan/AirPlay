@@ -129,3 +129,6 @@ Phase 13 local handoff complete. Both Edge journeys passed on the exported appli
 
 ## Local Windows launcher
 Double-click Run AirPlay.cmd in the repository root for Development with AirPlayAU and optional empty-database fixtures. Verified existing server detection on 7264 from a different working directory. Tested startup with a temporary copy on 7268. Release build succeeded, EF confirmed schema current, health returned 200 and login offered demo access. Browser display was not visually checked.
+
+## Local UI polish
+Applied Air University blue and white styling to existing pages, spaced and wrapped workspace navigation, and added the supplied university insignia to the public header, signed-in header and favicon. Release web build succeeded with zero warnings. Real account verification and comprehensive visual review remain separate items.
