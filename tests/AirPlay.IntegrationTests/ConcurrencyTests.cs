@@ -33,8 +33,10 @@ public class ConcurrencyTests : IClassFixture<ValidationDatabase>
     public async Task LastPlaceAndRepeatedWorkerTicksCommitOnce()
     {
         await using var db = database.Open();
-        var players = Enumerable.Range(0, 6).Select(i => new Player { Name = $"Player {i}", NormalizedEmail = $"{i}" }).ToArray();
+        var studentRole = await db.Roles.SingleAsync(r => r.Name == "STUDENT");
+        var players = Enumerable.Range(0, 6).Select(i => new Player { Name = $"Player {i}", Registration = $"CARD{i}", NormalizedEmail = $"{i}" }).ToArray();
         db.AddRange(players);
+        db.UserRoles.AddRange(players.Select(p => new Microsoft.AspNetCore.Identity.IdentityUserRole<string> { UserId = p.Id, RoleId = studentRole.Id }));
         var court = new Venue { SportId = 1, Name = "Race court" };
         db.Add(court);
         await db.SaveChangesAsync();
@@ -46,6 +48,9 @@ public class ConcurrencyTests : IClassFixture<ValidationDatabase>
         });
         Assert.Equal(1, winners);
         var booking = await db.Bookings.SingleAsync();
+        Assert.Equal("Pending", booking.Status);
+        booking.Status = "Confirmed";
+        await db.SaveChangesAsync();
         var owner = players.Single(p => p.Id == booking.OwnerId);
         var game = new Game { BookingId = booking.Id, Title = "Last place", Required = 2, Capacity = 2 };
         await Rosters.Publish(db, owner, game);

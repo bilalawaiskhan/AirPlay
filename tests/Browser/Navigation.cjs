@@ -33,7 +33,9 @@ const assert=require('node:assert/strict');
    await p.keyboard.press('Enter');
    await p.locator('main:focus').waitFor();
    await p.addScriptTag({content:axe.source});
-   const pages=['Dashboard','Facilities','Bookings','Matches','Teams','Players','Inbox','Recommendations','Announcements','Support','Profile'];
+   const pages=role==='Admin'
+    ? ['Dashboard','Facilities','Bookings','Players','Equipment','Sports','Reports','Audit','Profile']
+    : ['Dashboard','Facilities','Bookings','Equipment','Profile'];
    const click=async label=>p.getByRole('button',{name:label,exact:true}).first().click();
    const saved=async()=>{
     const status=p.locator('.alert').filter({hasText:'Saved successfully.'});
@@ -99,11 +101,32 @@ const assert=require('node:assert/strict');
      await p.getByText('Bookings by day',{exact:true}).first().waitFor();
     }
    }
-   await click('Contact support ↗');
-   await p.getByRole('heading',{level:1,name:'Support'}).waitFor();
    console.log(role,pages.length,'destinations checked');
    await p.close();
   }
+  const adminPage=await browser.newPage({ignoreHTTPSErrors:true});
+  await adminPage.goto('https://localhost:7265/login');
+  await adminPage.getByRole('button',{name:'Admin',exact:true}).click();
+  await adminPage.locator('header nav').waitFor();
+  await adminPage.locator('header').getByRole('button',{name:'Players',exact:true}).click();
+  await adminPage.getByLabel('Search players').fill('Player2');
+  await adminPage.getByRole('button',{name:'Search accounts'}).click();
+  const target=adminPage.locator('article').filter({hasText:'Player2'}).first();
+  await target.getByText('Player2',{exact:true}).waitFor();
+  await target.locator('summary').filter({hasText:'Account'}).click();
+  await target.getByRole('button',{name:'Authorize as Sports Court Manager'}).click();
+  await adminPage.getByText('Saved successfully.',{exact:false}).waitFor();
+  await adminPage.close();
+  const managerPage=await browser.newPage({ignoreHTTPSErrors:true});
+  await managerPage.goto('https://localhost:7265/login');
+  await managerPage.getByRole('button',{name:'Player2',exact:true}).click();
+  await managerPage.locator('header nav').waitFor();
+  for(const name of ['Dashboard','Facilities','Bookings','Equipment','Profile'])
+   await managerPage.locator('header nav').getByRole('button',{name,exact:true}).waitFor();
+  for(const name of ['Players','Sports','Reports','Audit'])
+   assert.equal(await managerPage.locator('header nav').getByRole('button',{name,exact:true}).count(),0);
+  console.log('Admin authorization and manager dashboard verified');
+  await managerPage.close();
   for(const failure of failures)console.error(failure);
   assert.equal(failures.size,0);
  }finally{await browser.close()}

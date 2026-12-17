@@ -31,7 +31,7 @@ else{
 </div></header>
 <main id="content" tabindex="-1" @ref="mainContent">
 @if(message!=""){<div class="alert" role="status">@message <button @onclick='()=>message=""'>Dismiss</button></div>}
-@if(page!="Dashboard"){<div class="page-title"><small>AIR UNIVERSITY / @(admin?"ADMIN":"STUDENT")</small><h1>@(page)</h1></div>}
+@if(page!="Dashboard"){<div class="page-title"><small>AIR UNIVERSITY / @(admin?"ADMIN":manager?"SPORTS COURT MANAGER":"STUDENT")</small><h1>@(page)</h1></div>}
 @if(me.BookingUntil>Now){<section role="status">@me.BookingMessage() Existing reservations remain visible.</section>}
 @if(page=="Profile"){
 @if(stats!=null){
@@ -55,11 +55,18 @@ else{
 <button @onclick='()=>Go("Announcements")'>Publish announcement</button>
 <button @onclick='()=>Go("Audit")'>Activity log</button>
 }
-@if(page=="Dashboard"&&!admin){
+@if(page=="Dashboard"&&manager){
+<div class="intro-block"><small>AIR UNIVERSITY SPORTS MANAGEMENT OFFICE · PKT</small><h1>Requests and equipment</h1></div>
+<div class="grid">
+<article><h2>@books.Count(b=>b.Status=="Pending") incoming requests</h2><p>Review university cards, verify futsal groups and make booking decisions.</p><button class="btn" @onclick='()=>Go("Bookings")'>Review requests</button></article>
+<article><h2>@equipment.Count(i=>i.Status=="Requested") equipment requests</h2><p>@basketballTotal basketballs available for issue.</p><button @onclick='()=>Go("Equipment")'>Open equipment register</button></article>
+<article><h2>@venues.Count(v=>v.Status=="Available") available facilities</h2><p>Review facility schedules and booking history.</p><button @onclick='()=>Go("Facilities")'>View facilities</button></article>
+</div>
+}
+@if(page=="Dashboard"&&!staff){
 <div class="showcase"><div class="action-shot" aria-hidden="true"><span>AirPlay</span><img src="/save.jpg" alt="" fetchpriority="high"/></div>
-<div class="intro"><h1>@(admin?"Manage courts.":"Book your court.")<br/>@(admin?"Plan the week.":"Find your five.")</h1>
-<p>Welcome, @me.Name.Split(' ')[0]. You have @books.Count(b=>b.Active()&&b.End>Now) active reservations and @seats.Count(r=>r.PlayerId==id&&r.Status=="Invited") pending invitations.</p></div>
-<button class="feature" @onclick='()=>Go("Matches")'><b>Find a match</b><span>Campus futsal</span><img src="/ball.jpg" alt=""/><div><strong>5-a-side</strong><i><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></i></div></button></div>
+<div class="intro"><h1>@(staff?"Sports Office":"Your campus sports")<br/>@(staff?"Requests and facilities":"Bookings and equipment")</h1>
+<p>Welcome, @me.Name.Split(' ')[0]. @(staff?"Review university card submissions and current requests.":$"You have {books.Count(b=>b.Active()&&b.End>Now)} active booking requests. Track their status below.")</p></div></div>
 <section class="panel finder" id="search">
 <div class="row"><h2><img src="/mark.svg" width="23" alt=""/>Find a court</h2><button class="plain" @onclick='()=>Go("Bookings")'>My bookings <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></button></div>
 <div class="filters">
@@ -69,7 +76,7 @@ else{
 <label>Sport<select @bind="sportFilter" @bind:after="ResetVenue"><option value="0">All sports</option>@foreach(var s in sports.Where(x=>x.Active)){<option value="@s.Id">@s.Name</option>}</select></label>
 <label>Facility<select @bind="courtFilter" @bind:after="ClearSearch"><option value="0">All facilities</option>@foreach(var v in SearchVenues()){<option value="@v.Id">@v.Name</option>}</select></label>
 <label>Play date<input type="date" min="@Today.ToString("yyyy-MM-dd")" @bind="searchDate" @bind:after="ClearSearch"/></label>
-<label>Purpose<select @bind="purpose"><option>Practice</option><option>Public match</option><option>Private match</option><option>Team</option></select></label>
+<label>Booking note<input @bind="purpose" maxlength="120"/></label>
 <button class="btn" @onclick="()=>searched=true"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>Search</button></div>
 <div class="row fine"><span>Local time · PKT</span><button class="plain" @onclick='()=>Go("Facilities")'>All facilities ↗</button></div>
 @if(searched){
@@ -81,13 +88,12 @@ var results=SearchVenues().Where(v=>courtFilter==0||v.Id==courtFilter).Select(v=
 </div>}
 </section>
 <div class="intro-block"><small>@Today.ToString("dddd, dd MMMM").ToUpperInvariant()</small><h2>Your day at AirPlay</h2></div>
-<div class="grid shortcuts">
-@foreach(var tab in new[]{"Bookings","Teams","Recommendations"}){<button @onclick="()=>Go(tab)">@tab <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></button>}
-</div>
+<div class="grid shortcuts">@foreach(var tab in (staff?new[]{"Bookings","Equipment","Facilities"}:new[]{"Bookings","Equipment","Facilities"})){<button @onclick="()=>Go(tab)">@tab <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></button>}</div>
 }
 @if(page=="Profile"){
 <section><h2>@me.Email</h2><p>Registration @me.Registration · Joined @Local(me.Created).ToShortDateString()</p>
 <div class="profile-form"><label>Name<input type="text" @bind="draft.Name"/></label>
+<label>University card number<input type="text" maxlength="450" @bind="draft.Registration"/></label>
 <label>Department<input type="text" @bind="draft.Department"/></label>
 <label>Degree<input type="text" @bind="draft.Degree"/></label>
 <label>Semester<input type="number" min="1" max="16" @bind="draft.Semester"/></label>
@@ -170,7 +176,8 @@ var status=SlotStatus(court,start);
 <article>@if(v.Image!=""){<img src="@v.Image" alt="@v.Name"/>}<small>@v.Sport.Name @(string.IsNullOrWhiteSpace(v.Campus)?"":"· "+v.Campus)</small><h2>@v.Name</h2>
 <span class="tag">@v.Status</span><p>@(string.IsNullOrWhiteSpace(v.Location)?"":v.Location+" · ")@v.Open:00 – @v.Close:00 · @v.Minutes min</p>
 <p>@v.Description</p><p>@v.Rules</p>
-<button class="btn" @onclick="()=>SelectCourt(v.Id)">Calendar</button>
+@if(v.Sport.Name.Equals("Basketball",StringComparison.OrdinalIgnoreCase)){<p>Basketballs are issued at the Sports Office.</p><button class="btn" @onclick='()=>Go("Equipment")'>Equipment requests</button>}
+else{<button class="btn" @onclick="()=>SelectCourt(v.Id)">Request facility</button>}
 @if(admin){<button @onclick="()=>venue=v">Edit</button>}</article>
 }</div>
 @if(venues.Count==0){<p>No facilities registered. Administrators can add one above.</p>}
@@ -185,18 +192,39 @@ var status=SlotStatus(court,start);
 <article><small>AP-@b.Id · @b.Owner.Name</small><h2>@b.Venue.Name</h2><p>@When(b.Start) – @Local(b.End).ToString("HH:mm") · @b.Purpose</p><span class="tag">@b.Status</span> @b.Reason
 @if(b.Requested is DateTime req){<p>Requested @When(req)</p>}
 @if(page=="Bookings"&&b.Active()){
+<p><small>@b.Venue.Sport.Name request · Manager approval required</small></p>
+@if(b.Venue.Sport.Name.Equals("Futsal",StringComparison.OrdinalIgnoreCase)&&b.OwnerId==id&&b.Status=="Pending"){
+<label>Additional group card numbers, comma separated<input @bind="cardNumbers" placeholder="Use each student's registered card number"/></label>
+<button @onclick="()=>SubmitFutsalCards(b.Id)">Submit group cards (@cards.Count(c=>c.BookingId==b.Id)/8 minimum)</button>}
+@if(staff&&b.Status=="Pending"){
+@foreach(var card in cards.Where(c=>c.BookingId==b.Id)){
+<p>Card @card.CardNumber · @card.Student.Name · @(card.Verified?"verified":"awaiting verification")</p>
+@if(manager){<button @onclick="()=>VerifyUniversityCard(card.Id,true)">Verify card</button><button @onclick="()=>VerifyUniversityCard(card.Id,false)">Reject card</button>}}
+}
 @if(b.Start>Now){
-@if(admin){<label>Decision reason<input @bind="ForBooking(b.Id).Reason"/></label>}
+@if(staff&&b.Status=="Pending"){<label>Decision reason<input @bind="ForBooking(b.Id).Reason"/></label>}
 <label>New time (PKT)<input type="datetime-local" @bind="ForBooking(b.Id).Move"/></label>
 <button @onclick='()=>Decide(b.Id,"Cancelled")'>Cancel booking</button>
 <button @onclick="()=>Move(b.Id)">@(admin?"Reschedule":"Request change")</button>
-@if(admin&&b.Status=="Pending"&&b.OwnerId!=id){
+@if(manager&&b.Status=="Pending"&&b.OwnerId!=id){
 <button @onclick='()=>Decide(b.Id,"Confirmed")'>Approve</button><button @onclick='()=>Decide(b.Id,"Rejected")'>Reject</button>}
 @if(b.Status=="Confirmed"&&b.OwnerId==id){<button @onclick='()=>Prepare(b)'>Organize match</button>}
 }else if(admin&&b.End<=Now&&b.Status=="Confirmed"){<button @onclick='()=>Decide(b.Id,"Completed")'>Complete</button><button @onclick='()=>Decide(b.Id,"No-show")'>No-show</button>}
 }
 </article>}
 </div>}
+
+@if(page=="Equipment"){
+<section><h2>Basketball equipment</h2><p>@(staff?$"Available {basketballTotal} total":"Sports Office issue and return") · Bring your university card and sign the physical register.</p>
+@if(admin){<label>Total basketballs<input type="number" min="0" @bind="basketballTotal"/></label><button class="btn" @onclick="SaveBasketballStock">Save inventory</button>}
+@if(!staff){<button class="btn" @onclick="RequestBasketball">Request a basketball</button>}
+@foreach(var issue in equipment){<article><h3>@issue.Student.Name</h3><p>Card @issue.CardNumber · @issue.Status @if(issue.IssuedAt is DateTime issuedAt){<span>· Issued @When(issuedAt)</span>}</p>
+@if(manager&&issue.Status=="Requested"){
+@if(!issue.CardVerified){<button @onclick="()=>VerifyBasketballCard(issue.Id)">Verify university card</button>}
+@if(issue.CardVerified&&!issue.RegisterSigned){<button @onclick="()=>SignBasketballRegister(issue.Id)">Record register signature</button>}
+@if(issue.CardVerified&&issue.RegisterSigned){<button class="btn" @onclick="()=>IssueBasketball(issue.Id)">Issue basketball</button>}}
+@if(manager&&issue.Status=="Issued"){<button @onclick="()=>ReturnBasketball(issue.Id)">Record return</button>}</article>}
+</section>}
 
 @if(page=="Matches"){
 <details open="@(game.BookingId>0)"><summary>Publish a match</summary>
@@ -331,6 +359,8 @@ var side = name=="Blue"?blue:green;
 }
 @if(admin){
 <details><summary>Account</summary><p>@p.Email · @p.Registration</p>
+@if(managerIds.Contains(p.Id)){<p>Authorized Sports Court Manager</p><button @onclick="()=>SetManager(p.Id,false)">Remove manager role</button>}
+else if(!p.Suspended()){<button @onclick="()=>SetManager(p.Id,true)">Authorize as Sports Court Manager</button>}
 <p>@(p.Suspended()?"Suspended until "+When(p.Until!.Value):"Active") · @p.Restriction</p>
 <button @onclick="()=>ShowHistory(p.Id,0)">Booking and match history</button>
 @if(historyUser==p.Id){

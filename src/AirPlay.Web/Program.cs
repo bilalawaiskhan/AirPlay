@@ -136,7 +136,7 @@ static async Task<IResult> Login(SignInManager<Player> sign, Store db, UserLogin
         if (!(await users.CreateAsync(p)).Succeeded || !(await users.AddLoginAsync(p, info)).Succeeded) return Denied();
     }
     if (p.Suspended() || !Rules.Allowed(p.Email, p.EmailConfirmed) || !email.Equals(p.Email, StringComparison.OrdinalIgnoreCase)) return Denied();
-    string role = admin ? "Administrator" : "Student";
+    string role = admin ? "ADMIN" : await UniversityWorkflows.HasRole(db, p.Id, "SPORTS_COURT_MANAGER") ? "SPORTS_COURT_MANAGER" : "STUDENT";
     if (!await users.IsInRoleAsync(p, role))
     {
         if (!await db.Roles.AnyAsync(r => r.Name == role)) { db.Roles.Add(new IdentityRole(role) { NormalizedName = role.ToUpperInvariant() }); await db.SaveChangesAsync(); }

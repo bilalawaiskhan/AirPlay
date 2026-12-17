@@ -132,3 +132,6 @@ Double-click Run AirPlay.cmd in the repository root for Development with AirPlay
 
 ## Local UI polish
 Applied Air University blue and white styling to existing pages, spaced and wrapped workspace navigation, and added the supplied university insignia to the public header, signed-in header and favicon. Release web build succeeded with zero warnings. Real account verification and comprehensive visual review remain separate items.
+
+## Air University Sports Office correction
+Applied three canonical roles with a data-preserving migration, unique university card numbers, futsal group card verification, manager approval, four seeded sports, and a basketball inventory/physical register issue-return ledger. All new reservations remain pending. Admin manages inventory and manager authorization. Staff and student dashboards are separated. AirPlayAU migrated in place and retained its three accounts. Release build has zero warnings, EF reports no model drift, and 58 integration plus 82 unit tests pass. Workflow browser journey verified pre-booking, card verification, minimum-card rejection and basketball issue/return. Comprehensive manual accessibility/security review and institution-issued student identity validation remain unverified.

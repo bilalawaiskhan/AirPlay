@@ -1,4 +1,4 @@
-﻿using AirPlay;
+using AirPlay;
 using Xunit;
 using Microsoft.EntityFrameworkCore;
 public class SqlTests
@@ -10,9 +10,14 @@ public class SqlTests
         Store Open() => new(new DbContextOptionsBuilder<Store>().UseSqlServer(connection).Options);
         await using var db = Open();
         await db.Database.MigrateAsync();
+        var studentRole = await db.Roles.SingleAsync(r => r.Name == "STUDENT");
         var v = new Venue { Name = "Court", SportId = 1, Daily = 5, Limit = 5 };
         db.Add(v);
-        foreach (var i in Enumerable.Range(1, 6)) db.Users.Add(new Player { Id = i.ToString(), Name = "P" + i, NormalizedEmail = i.ToString() });
+        foreach (var i in Enumerable.Range(1, 6))
+        {
+            db.Users.Add(new Player { Id = i.ToString(), Name = "P" + i, Registration = "CARD" + i, NormalizedEmail = i.ToString() });
+            db.UserRoles.Add(new Microsoft.AspNetCore.Identity.IdentityUserRole<string> { UserId = i.ToString(), RoleId = studentRole.Id });
+        }
         await db.SaveChangesAsync();
         var start = Rules.Utc(Rules.Local(DateTime.UtcNow).Date.AddDays(2).AddHours(10));
         async Task<bool> Try(Func<Store, Task> act)
@@ -20,7 +25,7 @@ public class SqlTests
             await using var ctx = Open();
             await using var tx = await ctx.Gate();
             try { await act(ctx); await ctx.SaveChangesAsync(); await tx.CommitAsync(); return true; }
-            catch (Refused) { return false; }
+            catch (Refused e) { Console.WriteLine(e.Message); return false; }
         }
         Task<bool> Book(string id, DateTime time) => Try(async d => await Reservations.Reserve(d, await d.Users.SingleAsync(p => p.Id == id), v.Id, time, "Practice"));
         Assert.False(await Book("1", start.AddDays(-4)));
@@ -28,6 +33,9 @@ public class SqlTests
         var results = await Task.WhenAll(Book("1", start), Book("2", start));
         Assert.Single(results, x => x);
         var b = await db.Bookings.AsNoTracking().SingleAsync();
+        Assert.Equal("Pending", b.Status);
+        await db.Bookings.Where(x => x.Id == b.Id).ExecuteUpdateAsync(s => s.SetProperty(x => x.Status, "Confirmed"));
+        b.Status = "Confirmed";
         Assert.True(await Book("3", start.AddHours(1)));
         Assert.False(await Try(async d =>
         {
@@ -39,6 +47,7 @@ public class SqlTests
         Assert.False(await Cancel("4"));
         Assert.True(await Cancel(b.OwnerId));
         Assert.True(await Book("4", start));
+        await db.Bookings.Where(x => x.OwnerId == "4").ExecuteUpdateAsync(s => s.SetProperty(x => x.Status, "Confirmed"));
 
         var game = new Game { BookingId = (await db.Bookings.SingleAsync(x => x.OwnerId == "4")).Id, Title = "Final", Required = 2, Capacity = 2 };
         Assert.True(await Try(async d => await Rosters.Publish(d, await d.Users.SingleAsync(x => x.Id == "4"), game)));
@@ -77,7 +86,7 @@ public class SqlTests
         Assert.True(await Book("6", start));
         Assert.False(await Book("5", start));
         Assert.False(await Book("6", start.AddHours(2)));
-        Assert.True(await Try(async d => await Reservations.Transition(d, await d.Bookings.Include(x => x.Venue).SingleAsync(x => x.OwnerId == "6"), await d.Users.SingleAsync(x => x.Id == "1"), true, "Rejected", "Closed")));
+        Assert.True(await Try(async d => { var request = await d.Bookings.Include(x => x.Venue).SingleAsync(x => x.OwnerId == "6"); request.SportId = 3; var managerRole = await d.Roles.SingleAsync(r => r.Name == "SPORTS_COURT_MANAGER"); d.UserRoles.Add(new Microsoft.AspNetCore.Identity.IdentityUserRole<string> { UserId = "1", RoleId = managerRole.Id }); var card = await d.BookingCards.SingleAsync(c => c.BookingId == request.Id); card.Verified = true; await d.SaveChangesAsync(); await Reservations.Transition(d, request, await d.Users.SingleAsync(x => x.Id == "1"), true, "Rejected", "Closed"); }));
         Assert.True(await Book("5", start));
         db.Closures.Add(new Closure { VenueId = v.Id, Start = start.AddHours(2), End = start.AddHours(3), Reason = "Repairs" });
         await db.SaveChangesAsync();

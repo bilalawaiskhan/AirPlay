@@ -40,3 +40,6 @@ Interface previews include the [sign-in page](docs/previews/signin.jpg), [deskto
 
 ## Final delivery
 See the [local test checklist](docs/TestIt.md) and [FYP demo](docs/Demonstration.md). Run `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/VerifyDelivery.ps1` from a clean checkout with LocalDB, sqlcmd, curl, a development HTTPS certificate and free port 7266. Output goes to .local/delivery-* . Use sqlcmd with `-b -I` for filtered indexes. Deploy only the web directory. Keep RunDemo.cmd local.
+
+## Sports Office workflows
+All submitted court requests remain Pending for a Sports Court Manager decision. Students register one unique university card number in Profile. Futsal owners add group card numbers to the pending request. Managers verify every card and can approve only after eight distinct cards are on file. Table Tennis and Badminton each require one verified card. Basketball is equipment issued at the Sports Office, not a court booking. An Admin authorizes manager accounts in Players and manages inventory in Equipment. Existing installations receive additive migrations on startup. Take a database backup before upgrading.

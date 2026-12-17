@@ -14,11 +14,97 @@ public sealed class ValidationDatabase : IAsyncLifetime
     public Task DisposeAsync() => Task.CompletedTask;
 }
 
+public sealed class SportsOfficeWorkflowTests(ValidationDatabase database) : IClassFixture<ValidationDatabase>
+{
+    static async Task Role(Store db, string userId, string roleName)
+    {
+        var role = await db.Roles.SingleAsync(r => r.Name == roleName);
+        db.UserRoles.Add(new Microsoft.AspNetCore.Identity.IdentityUserRole<string> { UserId = userId, RoleId = role.Id });
+    }
+
+    [Fact]
+    public async Task FutsalNeedsEightDistinctCardsAndManagerVerification()
+    {
+        await using var db = database.Open();
+        await using var tx = await db.Gate();
+        var owner = new Player { Id = "f-owner", Registration = "F-CARD-0" };
+        var manager = new Player { Id = "f-manager" };
+        var admin = new Player { Id = "f-admin" };
+        var group = Enumerable.Range(1, 7).Select(i => new Player { Id = "f-" + i, Registration = "F-CARD-" + i }).ToArray();
+        db.Users.AddRange(new[] { owner, manager, admin }.Concat(group));
+        var booking = new Booking { Owner = owner, Venue = new Venue { Name = "Futsal", SportId = 1 }, SportId = 1, Status = "Pending", Start = DateTime.UtcNow.AddDays(1), End = DateTime.UtcNow.AddDays(1).AddHours(1) };
+        db.Add(booking);
+        await db.SaveChangesAsync();
+        await Role(db, owner.Id, "STUDENT"); foreach (var p in group) await Role(db, p.Id, "STUDENT");
+        await Role(db, manager.Id, "SPORTS_COURT_MANAGER"); await Role(db, admin.Id, "ADMIN"); await db.SaveChangesAsync();
+        await UniversityWorkflows.AddFutsalCards(db, owner, booking.Id, group.Take(6).Select(p => p.Registration));
+        await db.SaveChangesAsync();
+        Assert.Equal(7, await db.BookingCards.CountAsync(c => c.BookingId == booking.Id));
+        await Assert.ThrowsAsync<Refused>(() => Reservations.Transition(db, booking, manager, false, "Confirmed", ""));
+        await Assert.ThrowsAsync<Refused>(() => Reservations.Transition(db, booking, admin, true, "Confirmed", ""));
+        await UniversityWorkflows.AddFutsalCards(db, owner, booking.Id, group.Select(p => p.Registration));
+        await db.SaveChangesAsync();
+        foreach (var card in await db.BookingCards.Where(c => c.BookingId == booking.Id).ToListAsync())
+            await UniversityWorkflows.VerifyCard(db, manager, card.Id, true);
+        await Reservations.Transition(db, booking, manager, false, "Confirmed", "");
+        Assert.Equal("Confirmed", booking.Status);
+        await tx.RollbackAsync();
+    }
+
+    [Fact]
+    public async Task BasketballNeedsCardRegisterAndAvailableEquipment()
+    {
+        await using var db = database.Open();
+        await using var tx = await db.Gate();
+        var owner = new Player { Id = "b-owner", Registration = "B-CARD" };
+        var manager = new Player { Id = "b-manager" };
+        db.AddRange(owner, manager);
+        await db.SaveChangesAsync();
+        await Role(db, owner.Id, "STUDENT"); await Role(db, manager.Id, "SPORTS_COURT_MANAGER"); await db.SaveChangesAsync();
+        var stock = await db.BasketballInventory.SingleAsync(i => i.Item == "Basketball");
+        stock.Total = stock.Available = 1;
+        await UniversityWorkflows.RequestBasketball(db, owner); await db.SaveChangesAsync();
+        var issue = await db.BasketballIssues.SingleAsync(i => i.StudentId == owner.Id);
+        await Assert.ThrowsAsync<Refused>(() => UniversityWorkflows.IssueBasketball(db, manager, issue.Id));
+        await UniversityWorkflows.VerifyBasketballCard(db, manager, issue.Id);
+        await Assert.ThrowsAsync<Refused>(() => UniversityWorkflows.IssueBasketball(db, manager, issue.Id));
+        await UniversityWorkflows.RecordRegisterSignature(db, manager, issue.Id);
+        await UniversityWorkflows.IssueBasketball(db, manager, issue.Id);
+        Assert.Equal(0, stock.Available);
+        await Assert.ThrowsAsync<Refused>(() => UniversityWorkflows.IssueBasketball(db, manager, issue.Id));
+        await UniversityWorkflows.ReturnBasketball(db, manager, issue.Id);
+        Assert.Equal(1, stock.Available);
+        await tx.RollbackAsync();
+    }
+
+    [Theory]
+    [InlineData(3)]
+    [InlineData(4)]
+    public async Task TableTennisAndBadmintonNeedOneManagerVerifiedCard(int sportId)
+    {
+        await using var db = database.Open();
+        await using var tx = await db.Gate();
+        var owner = new Player { Id = "single-owner-" + sportId, Registration = "SINGLE-CARD-" + sportId };
+        var manager = new Player { Id = "single-manager-" + sportId };
+        db.AddRange(owner, manager);
+        var booking = new Booking { Owner = owner, Venue = new Venue { Name = "Single sport " + sportId, SportId = sportId }, SportId = sportId, Status = "Pending", Start = DateTime.UtcNow.AddDays(1), End = DateTime.UtcNow.AddDays(1).AddHours(1) };
+        db.Add(booking); await db.SaveChangesAsync();
+        await Role(db, manager.Id, "SPORTS_COURT_MANAGER");
+        var card = new BookingCard { BookingId = booking.Id, StudentId = owner.Id, CardNumber = owner.Registration };
+        db.BookingCards.Add(card); await db.SaveChangesAsync();
+        await Assert.ThrowsAsync<Refused>(() => Reservations.Transition(db, booking, manager, false, "Confirmed", ""));
+        await UniversityWorkflows.VerifyCard(db, manager, card.Id, true);
+        await Reservations.Transition(db, booking, manager, false, "Confirmed", "");
+        Assert.Equal("Confirmed", booking.Status);
+        await tx.RollbackAsync();
+    }
+}
+
 public sealed class ValidationSqlTests(ValidationDatabase database) : IClassFixture<ValidationDatabase>
 {
-    readonly Player owner = new() { Id = "owner" };
-    readonly Player other = new() { Id = "other" };
-    readonly Player admin = new() { Id = "admin" };
+    readonly Player owner = new() { Id = "owner", Registration = "CARD-owner" };
+    readonly Player other = new() { Id = "other", Registration = "CARD-other" };
+    readonly Player admin = new() { Id = "admin", Registration = "CARD-admin" };
     readonly Venue venue = new() { Name = "Test court", SportId = 1 };
     readonly DateTime start = Rules.Utc(Rules.Local(DateTime.UtcNow).Date.AddDays(2).AddHours(10));
 
@@ -28,6 +114,12 @@ public sealed class ValidationSqlTests(ValidationDatabase database) : IClassFixt
         await using var db = database.Open();
         await using var tx = await db.Gate();
         db.AddRange(owner, other, admin, venue);
+        var studentRole = await db.Roles.SingleAsync(r => r.Name == "STUDENT");
+        db.UserRoles.AddRange(new[]
+        {
+            new Microsoft.AspNetCore.Identity.IdentityUserRole<string> { UserId = owner.Id, RoleId = studentRole.Id },
+            new Microsoft.AspNetCore.Identity.IdentityUserRole<string> { UserId = other.Id, RoleId = studentRole.Id }
+        });
         var b = new Booking { Venue = venue, Owner = owner, SportId = 1, Status = "Confirmed", Start = start, End = start.AddHours(1), Purpose = "Practice" };
         db.Add(b);
         await db.SaveChangesAsync();
@@ -119,7 +211,7 @@ public sealed class ValidationSqlTests(ValidationDatabase database) : IClassFixt
         admin.Until = DateTime.UtcNow.AddMinutes(1);
         await Assert.ThrowsAsync<Refused>(() => Verify(expires));
         admin.Until = null;
-        db.UserRoles.Remove(await db.UserRoles.SingleAsync());
+        db.UserRoles.Remove(await db.UserRoles.SingleAsync(m => m.UserId == admin.Id));
         await db.SaveChangesAsync();
         await Assert.ThrowsAsync<Refused>(() => Verify(expires));
     });
@@ -204,8 +296,7 @@ public sealed class ValidationSqlTests(ValidationDatabase database) : IClassFixt
 
     async Task MakeAdmin(Store db)
     {
-        var role = new Microsoft.AspNetCore.Identity.IdentityRole("Administrator");
-        db.Roles.Add(role);
+        var role = await db.Roles.SingleAsync(r => r.Name == "ADMIN");
         db.UserRoles.Add(new() { UserId = admin.Id, RoleId = role.Id });
         await db.SaveChangesAsync();
     }
@@ -400,6 +491,16 @@ public sealed class ValidationSqlTests(ValidationDatabase database) : IClassFixt
     [Fact]
     public Task ApprovalRequiresCurrentHoldAndReasonForRejection() => Scenario(async (db, b) =>
     {
+        var managerRole = await db.Roles.SingleAsync(r => r.Name == "SPORTS_COURT_MANAGER");
+        db.UserRoles.Add(new Microsoft.AspNetCore.Identity.IdentityUserRole<string> { UserId = admin.Id, RoleId = managerRole.Id });
+        // Use distinct registered students for each futsal card.
+        var cardStudents = Enumerable.Range(0, 7).Select(i => new Player { Id = "card" + i, Name = "Card" + i, Registration = "CARD-" + i }).ToList();
+        db.Users.AddRange(cardStudents);
+        await db.SaveChangesAsync();
+        db.BookingCards.RemoveRange(db.BookingCards.Where(c => c.BookingId == b.Id));
+        db.BookingCards.Add(new BookingCard { BookingId = b.Id, StudentId = owner.Id, CardNumber = owner.Registration, Verified = true });
+        for (var i = 0; i < 7; i++) db.BookingCards.Add(new BookingCard { BookingId = b.Id, StudentId = cardStudents[i].Id, CardNumber = cardStudents[i].Registration, Verified = true });
+        await db.SaveChangesAsync();
         b.Status = "Pending";
         await Assert.ThrowsAsync<Refused>(() => Reservations.Transition(db, b, admin, true, "Rejected", " "));
         b.Created = DateTime.UtcNow.AddHours(-25);
@@ -435,7 +536,7 @@ public sealed class ValidationSqlTests(ValidationDatabase database) : IClassFixt
             case "unknown purpose": purpose = "Other"; break;
             case "missing team": purpose = "Team"; break;
             case "suspension": owner.Until = DateTime.UtcNow.AddDays(1); break;
-            case "inactive sport": (await db.Sports.SingleAsync()).Active = false; break;
+            case "inactive sport": (await db.Sports.SingleAsync(s => s.Id == 1)).Active = false; break;
         }
         await db.SaveChangesAsync();
         await Assert.ThrowsAsync<Refused>(() => Reservations.Reserve(db, owner, venue.Id, time, purpose));

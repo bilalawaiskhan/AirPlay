@@ -193,3 +193,4 @@ input[type=checkbox],progress,.report-chart progress{accent-color:var(--blue)}
 }
 
 .brand img{width:36px;height:auto;object-fit:contain}.top .brand{gap:9px;color:var(--blue-dark)}@media(max-width:680px){.brand img{width:30px}}
+.workspace .top nav .selected,.workspace .top nav a.selected{color:#fff;background:var(--blue);border-color:var(--blue)}.workspace .top nav .selected:hover,.workspace .top nav a.selected:hover{background:var(--blue-dark);color:#fff}

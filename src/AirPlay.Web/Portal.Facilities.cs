@@ -61,7 +61,7 @@ public partial class Portal
     {
         var reason = status is "Cancelled" or "Rejected" ? ForBooking(key).Reason.Trim() : "";
         await Change(status, key.ToString(), async (db, p) =>
-            await Reservations.Transition(db, await db.Bookings.Include(b => b.Venue).SingleAsync(b => b.Id == key), p, admin, status, reason), false, reason);
+            await Reservations.Transition(db, await db.Bookings.Include(b => b.Venue).ThenInclude(v => v.Sport).SingleAsync(b => b.Id == key), p, admin, status, reason), false, reason);
         if (message.StartsWith("Saved")) decisions.Remove(key);
     }
     Task Move(int key) => Change("Move", key.ToString(), async (db, p) =>

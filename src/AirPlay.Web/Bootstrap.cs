@@ -1,4 +1,4 @@
-﻿using AirPlay;
+using AirPlay;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 
@@ -10,9 +10,10 @@ public static class Bootstrap
         await using var scope = services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<Store>();
         await using var tx = await db.Gate();
-        foreach (var role in new[] { "Student", "Administrator" })
+        foreach (var role in new[] { "STUDENT", "SPORTS_COURT_MANAGER", "ADMIN" })
             if (!await db.Roles.AnyAsync(r => r.Name == role))
                 db.Roles.Add(new IdentityRole(role) { NormalizedName = role.ToUpperInvariant() });
+        if (!await db.BasketballInventory.AnyAsync()) db.BasketballInventory.Add(new BasketballInventory { Item = "Basketball", Total = 0, Available = 0 });
         await db.SaveChangesAsync();
 
         // Never mix fixtures into an existing deployment or partially populated database.
@@ -20,17 +21,17 @@ public static class Bootstrap
         {
             var users = scope.ServiceProvider.GetRequiredService<UserManager<Player>>();
             var students = new List<Player>();
-            foreach (var name in new[] { "Student", "Player2", "Player3" })
+            foreach (var name in new[] { "Student", "Player2", "Player3", "Student4", "Student5", "Student6", "Student7", "Student8" })
             {
                 var player = new Player
                 {
-                    Name = name, Email = DemoEmail(name), UserName = "demo-" + name,
+                    Name = name, Email = DemoEmail(name), UserName = "demo-" + name, Registration = "DEMO-CARD-" + name,
                     EmailConfirmed = true, Department = "Demo computing", Degree = "BS", Semester = 4,
                     Sports = "Futsal", Positions = name == "Player2" ? "Goalkeeper" : "Winger", Times = "15, 16, 17"
                 };
                 if (!(await users.CreateAsync(player)).Succeeded ||
                     !(await users.AddLoginAsync(player, new UserLoginInfo("Demo", name, "Demo"))).Succeeded ||
-                    !(await users.AddToRoleAsync(player, "Student")).Succeeded)
+                    !(await users.AddToRoleAsync(player, "STUDENT")).Succeeded)
                     throw new InvalidOperationException("Could not create local fixtures.");
                 students.Add(player);
             }
@@ -45,7 +46,14 @@ public static class Bootstrap
             var start = Rules.Utc(Rules.Local(DateTime.UtcNow).Date.AddDays(1).AddHours(16));
             await Reservations.Reserve(db, captain, venue.Id, start, "Public match");
             await db.SaveChangesAsync();
-            var game = new Game { BookingId = await db.Bookings.Select(b => b.Id).SingleAsync(), Title = "Demo • Afternoon five", Positions = "Winger, Pivot" };
+            var demoBooking = await db.Bookings.SingleAsync();
+            await UniversityWorkflows.AddFutsalCards(db, captain, demoBooking.Id, students.Select(s => s.Registration));
+            await db.SaveChangesAsync();
+            foreach (var card in await db.BookingCards.Where(c => c.BookingId == demoBooking.Id).ToListAsync())
+            { card.Verified = true; card.VerifiedBy = "demo-office"; card.VerifiedAt = DateTime.UtcNow; }
+            demoBooking.Status = "Confirmed";
+            await db.SaveChangesAsync();
+            var game = new Game { BookingId = demoBooking.Id, Title = "Demo • Afternoon five", Positions = "Winger, Pivot" };
             await Rosters.Publish(db, captain, game);
             await db.SaveChangesAsync();
             await Rosters.Update(db, captain, team.Id, true, students[0].Id, "Invite");
