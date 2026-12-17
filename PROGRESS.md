@@ -135,3 +135,5 @@ Applied Air University blue and white styling to existing pages, spaced and wrap
 
 ## Air University Sports Office correction
 Applied three canonical roles with a data-preserving migration, unique university card numbers, futsal group card verification, manager approval, four seeded sports, and a basketball inventory/physical register issue-return ledger. All new reservations remain pending. Admin manages inventory and manager authorization. Staff and student dashboards are separated. AirPlayAU migrated in place and retained its three accounts. Release build has zero warnings, EF reports no model drift, and 58 integration plus 82 unit tests pass. Workflow browser journey verified pre-booking, card verification, minimum-card rejection and basketball issue/return. Comprehensive manual accessibility/security review and institution-issued student identity validation remain unverified.
+
+Audit follow-up: persistent booking notifications now fan out to assigned manager and admin accounts; futsal card submissions and basketball requests notify managers. Build zero warnings; xUnit 140/140 pass.

@@ -30,6 +30,7 @@ public static class UniversityWorkflows
             if (existing == null) db.BookingCards.Add(new BookingCard { BookingId = bookingId, StudentId = student.Id, CardNumber = student.Registration });
             else Require(existing.CardNumber == student.Registration, "Card details changed. Contact the Sports Office.");
         }
+        await Reservations.NotifyRole(db, "SPORTS_COURT_MANAGER", $"Futsal cards submitted for booking AP-{bookingId}");
     }
 
     public static async Task<bool> IsManager(Store db, string id) =>
@@ -57,6 +58,7 @@ public static class UniversityWorkflows
         Require(!actor.Suspended() && !string.IsNullOrWhiteSpace(actor.Registration), "Register your university card before requesting equipment.");
         Require(!await db.BasketballIssues.AnyAsync(i => i.StudentId == actor.Id && (i.Status == "Requested" || i.Status == "Issued")), "You already have an open basketball request.");
         db.BasketballIssues.Add(new BasketballIssue { StudentId = actor.Id, CardNumber = actor.Registration, Status = "Requested" });
+        await Reservations.NotifyRole(db, "SPORTS_COURT_MANAGER", $"Basketball equipment requested by {actor.Name}");
     }
 
     public static async Task IssueBasketball(Store db, Player actor, int issueId)

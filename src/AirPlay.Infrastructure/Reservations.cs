@@ -6,6 +6,14 @@ namespace AirPlay;
 public static class Reservations
 {
     public static void Notify(this Store db, string user, string text) => db.Notices.Add(new() { PlayerId = user, Body = text });
+    public static async Task NotifyRole(Store db, string role, string text)
+    {
+        var recipients = await (from m in db.UserRoles join r in db.Roles on m.RoleId equals r.Id
+                                where r.Name == role select m.UserId).ToListAsync();
+        foreach (var recipient in recipients)
+            if (!db.Notices.Local.Any(n => n.PlayerId == recipient && n.Body == text))
+                db.Notify(recipient, text);
+    }
     public static async Task<bool> Busy(Store db, string user, DateTime start, DateTime end, int except = 0) =>
     await db.Bookings.AnyAsync(b => b.Id != except && b.OwnerId == user && (b.Status == "Confirmed" || b.Status == "Pending") && b.Start < end && b.End > start)
     || await db.Seats.AnyAsync(s => s.PlayerId == user && s.Status == "Joined" && s.GameId != null && !s.Game!.Cancelled && s.Game.BookingId != except && s.Game.Booking.Start < end && s.Game.Booking.End > start);
@@ -76,6 +84,12 @@ public static class Reservations
         }
         b.Start = start; b.End = end; b.Updated = now; b.Requested = null; b.Reminded = false;
         db.Notify(owner.Id, $"{v.Name} · {Local(start):g} · {b.Status}");
+        if (old == null)
+        {
+            var notice = $"Booking request AP-{b.Id} · {v.Sport.Name} · {v.Name}";
+            await NotifyRole(db, "SPORTS_COURT_MANAGER", notice);
+            await NotifyRole(db, "ADMIN", notice);
+        }
     }
     public static async Task Transition(Store db, Booking b, Player actor, bool admin, string status, string reason)
     {
