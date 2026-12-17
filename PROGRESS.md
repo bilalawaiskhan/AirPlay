@@ -102,3 +102,6 @@ Baseline Release suite passed 82 unit and 49 SQL tests. CircuitRejectsStaleIdent
 
 ## Phase 12 — Exercise competing reservations, invitation acceptance and worker ticks
 LocalDB concurrency test passed. Six contenders made one reservation, five invitees competed for one remaining place and three worker passes produced exactly one expiration notification per losing invitee. The test uses independent contexts and transactions on a fresh database.
+
+## Phase 12 — Fix keyboard navigation, menu contrast and inbox labels across responsive layouts
+Seeded Edge visited all 25 role-specific destinations and login. Initial checks found 26 repeated contrast and name violations. A further test exposed a skip-link focus failure. After fixes, the same axe-core checks passed with zero violations and the four-width layout checks passed. Manual assistive technology testing is outstanding.

@@ -11,8 +11,11 @@ button:hover,nav a:hover,.extra summary:hover{background:#e1e1e2}
 button:active,.btn:active{transform:translateY(1px)}
 button:disabled{cursor:default;background:#f6f6f6;color:#737373}
 :focus-visible{outline:3px solid #2468b7;outline-offset:3px}
-.selected,.btn,.demo button:first-of-type{background:var(--ink);color:#fff}
-.selected:hover,.btn:hover,.demo button:first-of-type:hover{background:#353638}
+.selected,.extra summary.selected,.btn,.demo button:first-of-type{background:var(--ink);color:#fff}
+.selected:hover,.extra summary.selected:hover,.btn:hover,.demo button:first-of-type:hover{background:#353638}
+.skip-link{position:fixed;left:1rem;top:1rem;z-index:20;padding:12px;background:white;transform:translateY(-200%)}
+.skip-link:focus{transform:none}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 button.plain{background:none;padding:7px 0;font-weight:600}
 button.plain:hover,footer a:hover{text-decoration:underline}
 h1,h2,h3,p{margin:0;text-wrap:pretty}

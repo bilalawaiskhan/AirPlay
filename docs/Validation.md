@@ -33,5 +33,11 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tests/Browser/Smoke.ps1
 
 The browser test requires Edge, Node, Playwright Core under .local and LocalDB. The process-only execution policy override is needed on systems that block local scripts. Test databases are retained.
 
+## Navigation and accessibility
+
+Install the test-only packages with `npm.cmd install --prefix .local playwright-core axe-core@4 --ignore-scripts`. After building Release, run `./tests/Browser/Smoke.ps1 -Navigation` in PowerShell. This uses a new seeded LocalDB database. Run the original smoke script separately for unseeded onboarding.
+
+The navigation check visits login, 11 student destinations and 14 admin destinations. It checks document overflow at 320, 390, 768 and 1280 CSS pixels, keyboard skip navigation, More menu activation, page headings, student navigation isolation and uncaught page errors. It runs axe-core WCAG 2.0 and 2.1 A/AA rules at 390 pixels for login and students and 1280 pixels for administrators. Automated results do not certify WCAG conformance or cover every expanded state.
+
 ## Limits
 This run does not verify Google consent and callbacks with real credentials, external SMTP delivery, every production configuration, all post-match administrative actions, accessibility, load or multi-instance operation. The browser journey uses demo accounts. See PROGRESS.md for outstanding feature work.

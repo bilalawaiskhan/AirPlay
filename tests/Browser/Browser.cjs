@@ -23,6 +23,7 @@ try{
  return p;
  };
  const click=async(p,name)=>{
+   if(name==='Inbox')return p.getByRole('button',{name:/^Inbox,/}).click();
    if(['Players','Support','Announcements','Sports','Audit','Reports','Recommendations'].includes(name)&&!(await p.locator('.extra').evaluate(el=>el.open)))await p.locator('.extra summary').click();
    await p.getByRole('button',{name,exact:true}).first().click();
  };

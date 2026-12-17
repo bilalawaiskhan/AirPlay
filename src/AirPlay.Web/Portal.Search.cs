@@ -10,7 +10,7 @@ public partial class Portal
     int sportFilter, courtFilter;
     bool searched;
 
-    ElementReference pageTop, calendarPanel, reviewPanel;
+    ElementReference pageTop, calendarPanel, reviewPanel, mainContent;
     string focusTarget = "";
     protected override async Task OnAfterRenderAsync(bool firstRender)
     {

@@ -17,6 +17,7 @@
 @if(me==null){<main role="status">@(message==""?"Opening AirPlay…":message)</main>}
 else{
 <div class="workspace @(page=="Dashboard"?"home":"inside")">
+<a class="skip-link" href="#content" @onclick:preventDefault @onclick="async ()=>await mainContent.FocusAsync()">Skip to content</a>
 <header tabindex="-1" @ref="pageTop" class="top" @key="page"><a class="brand" href="/" aria-label="AirPlay home">AirPlay<img width="32" height="32" alt="" src="/mark.svg"/></a>
 <nav aria-label="Main navigation">
 @foreach(var tab in Tabs.Take(5)){<button class="@(page==tab?"selected":"")" @onclick="()=>Go(tab)">@tab</button>}
@@ -24,11 +25,11 @@ else{
 <div class="tray">@foreach(var tab in Tabs.Skip(5).Where(t=>t!="Inbox"&&t!="Profile")){<button class="@(page==tab?"selected":"")" @onclick="()=>Go(tab)">@tab</button>}</div></details>
 </nav>
 <div class="account">
-<button class="bell" aria-label="Inbox" title="Inbox" @onclick='()=>Go("Inbox")'><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M5 10a7 7 0 0 1 14 0c0 5 2 5 2 7H3c0-2 2-2 2-7ZM10 20q2 3 4 0"/></svg>@if(notices.Any(n=>!n.Read)){<span>@notices.Count(n=>!n.Read)</span>}</button>
-<button class="avatar" title="@me.Name" aria-label="Profile" @onclick='()=>Go("Profile")'>@if(me.Photo!=""&&Validation.Image(me.Photo)){<img alt="" src="@me.Photo"/>}else{@me.Name.FirstOrDefault()}</button>
+<button class="bell" aria-label="@($"Inbox, {notices.Count(n=>!n.Read)} unread")" title="Inbox" @onclick='()=>Go("Inbox")'><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M5 10a7 7 0 0 1 14 0c0 5 2 5 2 7H3c0-2 2-2 2-7ZM10 20q2 3 4 0"/></svg>@if(notices.Any(n=>!n.Read)){<span>@notices.Count(n=>!n.Read)</span>}</button>
+<button class="avatar" title="@me.Name" aria-label="Profile" @onclick='()=>Go("Profile")'>@if(me.Photo!=""&&Validation.Image(me.Photo)){<img alt="" src="@me.Photo"/>}else{<span aria-hidden="true">@me.Name.FirstOrDefault()</span>}</button>
 <form method="post" action="/logout"><AntiforgeryToken/><button class="exit" title="Sign out" aria-label="Sign out"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M10 4H4v16h6m-1-8h12m-5-5 5 5-5 5"/></svg></button></form>
 </div></header>
-<main>
+<main id="content" tabindex="-1" @ref="mainContent">
 @if(message!=""){<div class="alert" role="status">@message <button @onclick='()=>message=""'>Dismiss</button></div>}
 @if(page!="Dashboard"){<div class="page-title"><small>AIR UNIVERSITY / @(admin?"ADMIN":"STUDENT")</small><h1>@(page)</h1></div>}
 @if(me.BookingUntil>Now){<section role="status">@me.BookingMessage() Existing reservations remain visible.</section>}
