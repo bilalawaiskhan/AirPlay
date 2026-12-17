@@ -105,3 +105,6 @@ LocalDB concurrency test passed. Six contenders made one reservation, five invit
 
 ## Phase 12 — Fix keyboard navigation, menu contrast and inbox labels across responsive layouts
 Seeded Edge visited all 25 role-specific destinations and login. Initial checks found 26 repeated contrast and name violations. A further test exposed a skip-link focus failure. After fixes, the same axe-core checks passed with zero violations and the four-width layout checks passed. Manual assistive technology testing is outstanding.
+
+## Phase 12 — Batch match reminder reads and index booking and expiry ranges
+ScheduleIndexes adds three indexes without deleting data. Release build and both WorkerQueryTests passed on migrated LocalDB. One and twenty due matches each used five reader commands per first tick, including one roster projection. Repeat ticks sent no duplicate reminders. This measures the reminder scenario only.

@@ -116,7 +116,11 @@ namespace AirPlay.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("End");
+
                     b.HasIndex("SportId");
+
+                    b.HasIndex("Start");
 
                     b.HasIndex("TeamId");
 
@@ -596,6 +600,9 @@ namespace AirPlay.Infrastructure.Migrations
                         .HasColumnType("datetime2");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("Expires")
+                        .HasFilter("[Expires] IS NOT NULL");
 
                     b.HasIndex("GameId");
 

@@ -15,14 +15,22 @@ public static class Scheduled
         var expired = await db.Seats.Where(s => (s.Status == "Invited" || s.Status == "Offered") && (s.Expires <= now || s.GameId != null && s.Game!.Booking.Start <= now)).ToListAsync();
         foreach (var r in expired) { if (r.Status == "Invited") { r.Invitation = "Expired"; r.Responded = now; } r.Status = "Expired"; db.Notify(r.PlayerId, "Invitation or waitlist offer expired."); }
         var keys = expired.Select(s => s.GameId).ToArray();
-        foreach (var g in await db.Games.Include(g => g.Booking).Where(g => !g.Cancelled && g.Booking.Start > now && (keys.Contains(g.Id) || !g.Reminded && g.Booking.Start <= now.AddHours(1))).ToListAsync())
+        var due = await db.Games.Include(g => g.Booking).Where(g => !g.Cancelled && g.Booking.Status == "Confirmed"
+            && g.Booking.Start > now && (keys.Contains(g.Id) || !g.Reminded && g.Booking.Start <= now.AddHours(1))).ToListAsync();
+        var ids = due.Select(g => g.Id).ToArray();
+        var rosters = (await db.Seats.Where(s => s.GameId != null && ids.Contains(s.GameId.Value)
+                && (s.Status == "Joined" || s.Status == "Waiting" || s.Status == "Offered"))
+            .Select(s => new { Seat = s, Remind = s.Player.Alerts && (s.Player.Until == null || s.Player.Until <= now) })
+            .ToListAsync()).ToLookup(s => s.Seat.GameId);
+        foreach (var g in due)
         {
-            var seats = await db.Seats.Include(r => r.Player).Where(s => s.GameId == g.Id).ToListAsync();
-            Rosters.Promote(db, g, seats);
+            var seats = rosters[g.Id];
+            Rosters.Promote(db, g, seats.Select(x => x.Seat).ToList());
             if (!g.Reminded && g.Booking.Start <= now.AddHours(1))
             {
                 g.Reminded = true;
-                foreach (var s in seats.Where(s => s.Status == "Joined" && s.Player.Alerts)) db.Notify(s.PlayerId, g.Title + " starts within an hour.");
+                foreach (var s in seats.Where(s => s.Seat.Status == "Joined" && s.Remind))
+                    db.Notify(s.Seat.PlayerId, g.Title + " starts within an hour.");
             }
         }
         foreach (var a in await db.Bulletins.Where(a => !a.Sent && a.Start <= now && a.End > now).ToListAsync())

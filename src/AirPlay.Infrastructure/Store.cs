@@ -46,6 +46,9 @@ public class Store(DbContextOptions<Store> options) : IdentityDbContext<Player>(
         model.Entity<Game>().HasIndex(x => x.BookingId).IsUnique();
         model.Entity<Booking>().HasIndex(x => new { x.VenueId, x.Start, x.End });
         model.Entity<Booking>().HasIndex(x => new { x.OwnerId, x.Start });
+        model.Entity<Booking>().HasIndex(x => x.Start);
+        model.Entity<Booking>().HasIndex(x => x.End);
+        model.Entity<Seat>().HasIndex(x => x.Expires).HasFilter("[Expires] IS NOT NULL");
         model.Entity<Booking>().ToTable(t => t.HasCheckConstraint("ValidInterval", "[End]>[Start]"));
         model.Entity<Seat>().HasIndex(x => new { x.PlayerId, x.GameId }).IsUnique();
         model.Entity<Seat>().HasIndex(x => new { x.PlayerId, x.TeamId }).IsUnique();
