@@ -126,3 +126,6 @@ Tested RunDemo.cmd beside the published web folder and AirPlay.sql. HTTPS login 
 
 ## Phase 13 — Deliver manual validation and SQL persistence checklist
 Phase 13 local handoff complete. Both Edge journeys passed on the exported application including seeded student and administrator navigation, post-match corrections, unseeded onboarding, private invitations, reports and suspension. Listed 136 automated cases. Manual checklist is for user acceptance. Real Google, SMTP, IIS, load and remaining acceptance work above are open. No public deployment.
+
+## Local Windows launcher
+Double-click Run AirPlay.cmd in the repository root for Development with AirPlayAU and optional empty-database fixtures. Verified existing server detection on 7264 from a different working directory. Tested startup with a temporary copy on 7268. Release build succeeded, EF confirmed schema current, health returned 200 and login offered demo access. Browser display was not visually checked.
