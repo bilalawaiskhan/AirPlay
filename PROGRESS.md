@@ -117,3 +117,6 @@ The expanded seeded journey passed public join and leave, closed chat access, in
 
 ## Phase 13 — Verify release SQL and published Production host on isolated LocalDB
 Clean source export restored with SDK 10.0.405 and EF 10.0.16. Release passed with zero warnings, 82 unit and 54 SQL integration tests passed without skips. Initial sqlcmd run identified QUOTED_IDENTIFIER requirements. With -I the shipped SQL applied twice to a new database and EF confirmed no outstanding migrations or model changes. Published HTTPS health, login without credentials, demo denial and empty users passed with demo flags deliberately enabled in Production. SQL Server warned about maximum Identity key widths. No existing database was reset.
+
+## Phase 13 — Add a timed FYP demonstration with isolated fictional data
+Documented a fresh database per rehearsal, student and administrator roles, public and private games, attendance corrections and technical defense. Checked fixture identities, dates, invitations and approval settings against Bootstrap. The timed presentation is a suggested manual sequence.
