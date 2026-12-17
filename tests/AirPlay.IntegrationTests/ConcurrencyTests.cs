@@ -1,0 +1,72 @@
+using AirPlay;
+using Microsoft.EntityFrameworkCore;
+using Xunit;
+
+public class ConcurrencyTests : IClassFixture<ValidationDatabase>
+{
+    readonly ValidationDatabase database;
+    public ConcurrencyTests(ValidationDatabase database) => this.database = database;
+
+    async Task<int> Race(int count, Func<Store, int, Task> work)
+    {
+        var start = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        async Task<int> Run(int index)
+        {
+            await using var db = database.Open();
+            await start.Task;
+            await using var transaction = await db.Gate();
+            try
+            {
+                await work(db, index);
+                await db.SaveChangesAsync();
+                await transaction.CommitAsync();
+                return 1;
+            }
+            catch (Refused) { return 0; }
+        }
+        var tasks = Enumerable.Range(0, count).Select(Run).ToArray();
+        start.SetResult();
+        return (await Task.WhenAll(tasks)).Sum();
+    }
+
+    [Fact]
+    public async Task LastPlaceAndRepeatedWorkerTicksCommitOnce()
+    {
+        await using var db = database.Open();
+        var players = Enumerable.Range(0, 6).Select(i => new Player { Name = $"Player {i}", NormalizedEmail = $"{i}" }).ToArray();
+        db.AddRange(players);
+        var court = new Venue { SportId = 1, Name = "Race court" };
+        db.Add(court);
+        await db.SaveChangesAsync();
+        var start = Rules.Utc(Rules.Local(DateTime.UtcNow).Date.AddDays(2).AddHours(12));
+        var winners = await Race(players.Length, async (ctx, i) =>
+        {
+            var player = await ctx.Users.SingleAsync(p => p.Id == players[i].Id);
+            await Reservations.Reserve(ctx, player, court.Id, start, "Public match");
+        });
+        Assert.Equal(1, winners);
+        var booking = await db.Bookings.SingleAsync();
+        var owner = players.Single(p => p.Id == booking.OwnerId);
+        var game = new Game { BookingId = booking.Id, Title = "Last place", Required = 2, Capacity = 2 };
+        await Rosters.Publish(db, owner, game);
+        await db.SaveChangesAsync();
+        var guests = players.Where(p => p != owner).ToArray();
+        foreach (var guest in guests)
+        {
+            await Rosters.Update(db, owner, game.Id, false, guest.Id, "Invite");
+            await db.SaveChangesAsync();
+        }
+        var accepted = await Race(guests.Length, async (ctx, i) =>
+        {
+            var guest = await ctx.Users.SingleAsync(p => p.Id == guests[i].Id);
+            await Rosters.Update(ctx, guest, game.Id, false, guest.Id, "Accept");
+        });
+        Assert.Equal(1, accepted);
+        Assert.Equal(2, await db.Seats.CountAsync(s => s.Status == "Joined"));
+        await db.Seats.Where(s => s.Status == "Invited").ExecuteUpdateAsync(s => s.SetProperty(x => x.Expires, DateTime.UtcNow.AddMinutes(-1)));
+        Assert.Equal(3, await Race(3, (ctx, _) => Scheduled.Tick(ctx)));
+        Assert.Equal(4, await db.Seats.CountAsync(s => s.Status == "Expired"));
+        Assert.Equal(4, await db.Notices.CountAsync(n => n.Body == "Invitation or waitlist offer expired."));
+        Assert.Equal(4, await db.Notices.Where(n => n.Body == "Invitation or waitlist offer expired.").Select(n => n.PlayerId).Distinct().CountAsync());
+    }
+}

@@ -99,3 +99,6 @@ Release build passed without warnings, 82 unit tests and 49 SQL tests passed, Ed
 
 ## Phase 12 — Reject stale circuit identities, expired sessions and revoked roles
 Baseline Release suite passed 82 unit and 49 SQL tests. CircuitRejectsStaleIdentity then passed on LocalDB for valid, missing, out-of-range and expired lifetimes, changed stamps, suspension and role removal. Cookie validation also requires the signed expiry claim.
+
+## Phase 12 — Exercise competing reservations, invitation acceptance and worker ticks
+LocalDB concurrency test passed. Six contenders made one reservation, five invitees competed for one remaining place and three worker passes produced exactly one expiration notification per losing invitee. The test uses independent contexts and transactions on a fresh database.
