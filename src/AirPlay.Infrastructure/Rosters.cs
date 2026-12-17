@@ -89,11 +89,24 @@ public static class Rosters
             r.Status = "Offered"; r.Expires = DateTime.UtcNow.AddMinutes(30); db.Notify(r.PlayerId, g.Title + " · Spot offered for 30 minutes");
         }
     }
+    public static IQueryable<Seat> ChatMemberships(Store db, string user) =>
+        db.Seats.Where(s => s.PlayerId == user && s.GameId != null && s.Status == "Joined"
+            && !s.Game!.Cancelled && (s.Game.Booking.Status == "Confirmed" || s.Game.Booking.Status == "Completed"));
+
+    public static async Task ReportPost(Store db, Player actor, int key)
+    {
+        Require(!actor.Suspended());
+        var joined = ChatMemberships(db, actor.Id);
+        var post = await db.Posts.SingleOrDefaultAsync(x => x.Id == key && !x.Hidden && x.AuthorId != actor.Id
+            && joined.Any(s => s.GameId == x.GameId)) ?? throw new Refused("Message unavailable.");
+        db.Tickets.Add(new() { AuthorId = actor.Id, Kind = "Chat report", Subject = $"Message #{key} in match #{post.GameId}", Body = post.Body });
+    }
+
     public static async Task Chat(Store db, Player actor, int key, string body)
     {
         Require(!actor.Suspended());
         Require(body.Trim() != "" && body.Length <= 1000, "Write up to 1000 characters.");
-        Require(await db.Seats.AnyAsync(r => r.PlayerId == actor.Id && r.GameId == key && r.Status == "Joined" && !r.Game!.Cancelled));
+        Require(await ChatMemberships(db, actor.Id).AnyAsync(r => r.GameId == key));
         Require(!await db.Posts.AnyAsync(x => x.AuthorId == actor.Id && x.Created > DateTime.UtcNow.AddSeconds(-2)), "Wait a moment before posting.");
         db.Posts.Add(new() { GameId = key, Author = actor, Body = body.Trim() });
     }

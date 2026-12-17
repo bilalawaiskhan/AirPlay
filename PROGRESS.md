@@ -108,3 +108,6 @@ Seeded Edge visited all 25 role-specific destinations and login. Initial checks 
 
 ## Phase 12 — Batch match reminder reads and index booking and expiry ranges
 ScheduleIndexes adds three indexes without deleting data. Release build and both WorkerQueryTests passed on migrated LocalDB. One and twenty due matches each used five reader commands per first tick, including one roster projection. Repeat ticks sent no duplicate reminders. This measures the reminder scenario only.
+
+## Phase 12 — Isolate match drafts and recheck chat access on every action
+Release build passed with zero warnings. All 82 unit and 54 integration tests passed, including ChatPrivacyAfterChanges. Edge verified roster field isolation, private chat, bookings, moderation, downloads and sign-out. EF found no pending model changes.

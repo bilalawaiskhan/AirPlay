@@ -125,6 +125,28 @@ public sealed class ValidationSqlTests(ValidationDatabase database) : IClassFixt
     });
 
     [Fact]
+    public Task ChatPrivacyAfterChanges() => Scenario(async (db, b) =>
+    {
+        var game = new Game { Booking = b, Private = true };
+        var seat = new Seat { Game = game, Status = "Joined", Player = other };
+        var post = new Post { Game = game, Body = "Private text", Author = owner };
+        db.AddRange(post, seat);
+        await db.SaveChangesAsync();
+        await Assert.ThrowsAsync<Refused>(() => Rosters.ReportPost(db, admin, post.Id));
+        await Rosters.ReportPost(db, other, post.Id);
+        await db.SaveChangesAsync();
+        Assert.Equal(other.Id, (await db.Tickets.SingleAsync()).AuthorId);
+        post.Hidden = true; await db.SaveChangesAsync();
+        await Assert.ThrowsAsync<Refused>(() => Rosters.ReportPost(db, other, post.Id));
+        post.Hidden = false; seat.Status = "Left"; await db.SaveChangesAsync();
+        await Assert.ThrowsAsync<Refused>(() => Rosters.ReportPost(db, other, post.Id));
+        seat.Status = "Joined"; b.Status = "Cancelled"; await db.SaveChangesAsync();
+        Assert.Empty(await Rosters.ChatMemberships(db, other.Id).ToListAsync());
+        await Assert.ThrowsAsync<Refused>(() => Rosters.Chat(db, other, game.Id, "Late"));
+        await Assert.ThrowsAsync<Refused>(() => Rosters.ReportPost(db, other, post.Id));
+    });
+
+    [Fact]
     public Task AttendanceCorrections() => Scenario(async (db, b) =>
     {
         var seat = new Seat { Player = other, Game = new Game { Booking = b }, Status = "Joined" };

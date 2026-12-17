@@ -255,7 +255,7 @@ else{var club=teams.First(t=>t.Id==key);<p>@rows.Count(x=>x.Status=="Joined") / 
 <button class="btn" @onclick='()=>Respond(group,id,"Accept")'>Accept</button><button @onclick='()=>Respond(group,id,"Decline")'>Decline</button>
 }else if(!manager){<button @onclick='()=>Respond(group,id,"Leave")'>Leave</button>}
 @if(manager){
-<details><summary>Invite player</summary><label>Invitation message<input maxlength="240" @bind="inviteNote"/></label>
+<details><summary>Invite player</summary><label>Invitation message<input maxlength="240" @bind:get='inviteNotes.GetValueOrDefault((isTeam,key),"")' @bind:set='value=>inviteNotes[(isTeam,key)]=value??""'/></label>
 @foreach(var player in players.Where(p=>p.Id!=id&&p.Visible&&!rows.Any(s=>s.PlayerId==p.Id&&s.Status is "Joined" or "Invited" or "Requested"))){
 <button @onclick='()=>Respond(group,player.Id,"Invite")'>@player.Name</button>}
 </details>}
@@ -270,7 +270,7 @@ else{var club=teams.First(t=>t.Id==key);<p>@rows.Count(x=>x.Status=="Joined") / 
 <button @onclick='()=>Respond(group,r.PlayerId,"Remove")'>Remove</button>}
 @if(manager&&g!=null&&group.Open&&r.Status=="Joined"){
 @if(!r.Substitute&&r.Side!=""){<button @onclick='()=>Switch(key,r.Id)'>Switch side</button>}
-<label>Position<input @bind="position"/></label><button @onclick="()=>Assign(r.Id)">Assign</button>}
+<label>Position<input @bind:get='positions.GetValueOrDefault(r.Id,r.Position)' @bind:set='value=>positions[r.Id]=value??""'/></label><button @onclick="()=>Assign(r.Id)">Assign</button>}
 @if((manager||admin)&&g!=null&&PostMatch.Finished(g,Now)&&r.Status=="Joined"){
 @foreach(var mark in new[]{"Present","Absent","Excused","Unrecorded"}){
 <button disabled="@(mark==(r.Attendance==""?"Unrecorded":r.Attendance))" @onclick="()=>Attend(r.Id,mark)">@mark</button>}}
@@ -286,7 +286,7 @@ else{var club=teams.First(t=>t.Id==key);<p>@rows.Count(x=>x.Status=="Joined") / 
 @if(manager||admin){<button @onclick="()=>Moderate(post.Id)">Hide message</button>}}
 @if(posts.Count==chatLimit){<button @onclick="MorePosts">Earlier messages</button>}
 <button @onclick="()=>MarkChat(key)">Mark chat read</button>
-<label>Message<input maxlength="1000" @bind="body"/></label><button @onclick="Send">Send</button>
+<label>Message<input maxlength="1000" @bind:get='messages.GetValueOrDefault(key,"")' @bind:set='value=>messages[key]=value??""'/></label><button @onclick="()=>Send(key)">Send</button>
 }}
 @if(manager&&g!=null&&group.Open){
 <button @onclick="()=>Balance(key)">Balance sides</button>

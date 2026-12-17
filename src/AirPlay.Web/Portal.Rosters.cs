@@ -8,7 +8,8 @@ namespace AirPlay.Web;
 public partial class Portal
 {
     List<Seat> invitations = [];
-    string inviteNote = "", position = "";
+    readonly Dictionary<(bool Team, int Key), string> inviteNotes = [];
+    readonly Dictionary<int, string> positions = [];
     List<Game> games = [];
     List<Team> teams = [];
     List<Player> players = [];
@@ -18,7 +19,7 @@ public partial class Portal
     Team team = new() { SportId = 1 };
     bool mine;
     int chat;
-    string body = "";
+    readonly Dictionary<int, string> messages = [];
     async Task LoadMore(Store db)
     {
         invitations = await db.Seats.Include(s => s.Game).Include(s => s.Team).Include(s => s.Player).Where(s => s.Sent != null && (s.SenderId == id || s.PlayerId == id)).OrderByDescending(s => s.Sent).Take(100).ToListAsync();
@@ -30,8 +31,13 @@ public partial class Portal
         var gs = games.Select(g => g.Id).ToArray(); var ts = teams.Select(t => t.Id).ToArray();
         seats = await db.Seats.Include(s => s.Player).Where(s => gs.Contains(s.GameId ?? 0) || ts.Contains(s.TeamId ?? 0)).ToListAsync();
         players = await db.Users.Where(p => admin || p.Visible && p.Department != "" && (p.Until == null || p.Until < Now)).OrderBy(p => p.Name).Take(200).ToListAsync();
-        unread = await db.Posts.Where(x => !x.Hidden && x.AuthorId != id && db.Seats.Any(s => s.GameId == x.GameId && s.PlayerId == id && s.Status == "Joined" && !s.Game!.Cancelled && (s.ChatRead == null || s.ChatRead < x.Created))).GroupBy(x => x.GameId).Select(g => new { Key = g.Key, Count = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.Count);
-        posts = chat == 0 ? [] : await db.Posts.Include(x => x.Author).Where(x => x.GameId == chat && !x.Hidden && db.Seats.Any(s => s.GameId == chat && s.PlayerId == id && s.Status == "Joined" && !s.Game!.Cancelled)).OrderByDescending(x => x.Id).Take(chatLimit).ToListAsync();
+        var memberships = Rosters.ChatMemberships(db, id);
+        unread = await db.Posts.Where(x => !x.Hidden && x.AuthorId != id && memberships.Any(s => s.GameId == x.GameId && (s.ChatRead == null || s.ChatRead < x.Created))).GroupBy(x => x.GameId).Select(g => new { Key = g.Key, Count = g.Count() }).ToDictionaryAsync(x => x.Key, x => x.Count);
+        var selected = chat;
+        var visible = selected == 0 ? new List<Post>() : await db.Posts.Include(x => x.Author)
+            .Where(x => x.GameId == selected && !x.Hidden && memberships.Any(s => s.GameId == selected))
+            .OrderByDescending(x => x.Id).Take(chatLimit).ToListAsync();
+        if (selected == chat) posts = visible;
         bulletins = await db.Bulletins.Where(a => a.End > Now && (admin || a.Start <= Now && a.Audience != "Administrators")).OrderByDescending(a => a.Start).Take(50).ToListAsync();
         await Recommend(db); await LoadExtras(db);
     }
@@ -80,14 +86,23 @@ public partial class Portal
         });
         if (message.StartsWith("Saved")) team = new() { SportId = 1 };
     }
-    Task Respond(Group group, string user, string action) => Change(action, group.Title, (db, p) => Rosters.Update(db, p, group.Key, group.IsTeam, user, action, "", inviteNote));
+    Task Respond(Group group, string user, string action)
+    {
+        var note = inviteNotes.GetValueOrDefault((group.IsTeam, group.Key), "");
+        return Change(action, group.Title, (db, p) => Rosters.Update(db, p, group.Key, group.IsTeam, user, action, "", note));
+    }
     Task Close(Group group) => Change("Close", group.Title, async (db, p) =>
     {
         if (group.IsTeam) { var t = await db.Teams.SingleAsync(t => t.Id == group.Key); Require(admin || t.CaptainId == id); t.Archived = true; }
         else { var g = await db.Games.Include(x => x.Booking).SingleAsync(g => g.Id == group.Key); Require((admin || g.Booking.OwnerId == id) && g.Booking.Start > Now); await Reservations.CancelGame(db, g.BookingId); }
     });
     async Task OpenChat(int key) { chat = chat == key ? 0 : key; chatLimit = 50; posts = []; await Refresh(); }
-    async Task Send() { await Change("Post", chat.ToString(), (db, p) => Rosters.Chat(db, p, chat, body)); if (message.StartsWith("Saved")) body = ""; }
+    async Task Send(int key)
+    {
+        var text = messages.GetValueOrDefault(key, "");
+        await Change("Post", key.ToString(), (db, p) => Rosters.Chat(db, p, key, text));
+        if (message.StartsWith("Saved") && messages.GetValueOrDefault(key) == text) messages.Remove(key);
+    }
     Task ReadAll() => Change("Read", id, async (db, p) => { await db.Notices.Where(x => x.PlayerId == id && !x.Read).ExecuteUpdateAsync(s => s.SetProperty(x => x.Read, true)); });
 
 

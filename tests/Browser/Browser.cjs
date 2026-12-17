@@ -85,6 +85,13 @@ try{
  await click(s,'Matches');await s.getByText('Invite player',{exact:true}).click();await click(s,'Player2');await saved(s);
  await click(t,'Inbox');await click(t,'Accept');await saved(t);console.log('Private invitation accepted');
  await click(s,'Balance sides');await saved(s);
+ await s.getByText('Roster',{exact:true}).click();
+ const positions=s.getByLabel('Position',{exact:true});
+ await positions.first().fill('Pivot');await positions.first().press('Tab');
+ if(await positions.nth(1).inputValue()==='Pivot')throw Error('Position leaked to another participant');
+ await click(s,'Assign');await saved(s);
+ await s.getByText('Roster',{exact:true}).click();
+ console.log('Position assignments isolated');
  await s.getByText('Skill gap',{exact:false}).waitFor();console.log('Balance explanation displayed');
  await click(t,'Matches');await click(t,'Match chat');await t.getByText('See you tomorrow',{exact:false}).waitFor();await click(t,'Mark chat read');await saved(t);console.log('Participant chat read');
  await click(t,'Teams');await click(t,'Request membership');await saved(t);await click(s,'Teams');await s.getByText('Roster',{exact:true}).click();await click(s,'Approve');await saved(s);console.log('Team approved');
