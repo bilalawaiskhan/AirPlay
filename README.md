@@ -37,3 +37,6 @@ PowerShell can block local scripts. After reviewing tests/Browser/Smoke.ps1 a pr
 
 See [validation coverage and test instructions](docs/Validation.md) for the latest Release checks.
 Interface previews include the [sign-in page](docs/previews/signin.jpg), [desktop dashboard](docs/previews/desktop.jpg), [mobile dashboard](docs/previews/mobile.jpg) and [reservation review](docs/previews/calendar.jpg). Secondary navigation is under More. The bundled DM Sans font license is in src/AirPlay.Web/wwwroot/dm-sans-license.txt.
+
+## Final delivery
+See the [local test checklist](docs/TestIt.md) and [FYP demo](docs/Demonstration.md). Run `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/VerifyDelivery.ps1` from a clean checkout with LocalDB, sqlcmd, curl, a development HTTPS certificate and free port 7266. Output goes to .local/delivery-* . Use sqlcmd with `-b -I` for filtered indexes. Deploy only the web directory. Keep RunDemo.cmd local.

@@ -123,3 +123,6 @@ Documented a fresh database per rehearsal, student and administrator roles, publ
 
 ## Phase 13 — Launch a persistent local demo and inspect saved records
 Tested RunDemo.cmd beside the published web folder and AirPlay.sql. HTTPS login offered Development access. Read-only Inspect.sql returned three students, two courts, two games, five seats and two notices. The launcher saves its generated database name beside the application. Keep this folder local.
+
+## Phase 13 — Deliver manual validation and SQL persistence checklist
+Phase 13 local handoff complete. Both Edge journeys passed on the exported application including seeded student and administrator navigation, post-match corrections, unseeded onboarding, private invitations, reports and suspension. Listed 136 automated cases. Manual checklist is for user acceptance. Real Google, SMTP, IIS, load and remaining acceptance work above are open. No public deployment.
