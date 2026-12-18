@@ -6,6 +6,17 @@ namespace AirPlay;
 
 public static class Validation
 {
+    public static string CardNumber(string? value)
+    {
+        var canonical = CanonicalCard(value);
+        Require(string.IsNullOrWhiteSpace(value) || canonical.Length is > 0 and <= 32,
+            "Enter a university card number with up to 32 letters or digits.");
+        return canonical;
+    }
+
+    public static string CanonicalCard(string? value) =>
+        new((value ?? "").Where(char.IsAsciiLetterOrDigit).Select(char.ToUpperInvariant).ToArray());
+
     public static void Text(string? value, string field, int limit, bool optional = false)
     {
         Require(optional || !string.IsNullOrWhiteSpace(value), $"Enter {field}.");
@@ -34,6 +45,7 @@ public static class Validation
         Text(p.Department, "your department", 120);
         Text(p.Degree, "your degree", 120);
         Text(p.Bio, "bio", 500, true);
+        p.Registration = CardNumber(p.Registration);
         Require(p.Semester is >= 1 and <= 16, "Choose a semester from 1 to 16.");
         Require(p.Skill is >= 1 and <= 3, "Choose a skill level from 1 to 3.");
         Require(Image(p.Photo), "Use an HTTPS picture URL or upload a PNG.");

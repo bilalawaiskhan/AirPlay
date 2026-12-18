@@ -59,9 +59,12 @@ public static class Reservations
         if (old == null)
         {
             db.Add(b);
-            if (string.IsNullOrWhiteSpace(owner.Registration)) throw new Refused("Register your university card number in Profile before requesting a booking.");
-            Require(!await db.BookingCards.AnyAsync(c => c.CardNumber == owner.Registration && (c.Booking.Status == "Pending" || c.Booking.Status == "Confirmed")), "This university card is already committed to another active booking.");
-            db.BookingCards.Add(new BookingCard { Booking = b, StudentId = owner.Id, CardNumber = owner.Registration });
+            var cardNumber = Validation.CardNumber(owner.Registration);
+            if (cardNumber.Length == 0) throw new Refused("Register your university card number in Profile before requesting a booking.");
+            var committed = await db.BookingCards.Where(c => c.Booking.Status == "Pending" || c.Booking.Status == "Confirmed")
+                .Select(c => c.CardNumber).ToListAsync();
+            Require(!committed.Any(card => Validation.CanonicalCard(card) == cardNumber), "This university card is already committed to another active booking.");
+            db.BookingCards.Add(new BookingCard { Booking = b, StudentId = owner.Id, CardNumber = cardNumber });
         }
         else
         {

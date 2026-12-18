@@ -37,9 +37,13 @@ public sealed class SportsOfficeWorkflowTests(ValidationDatabase database) : ICl
         await db.SaveChangesAsync();
         await Role(db, owner.Id, "STUDENT"); foreach (var p in group) await Role(db, p.Id, "STUDENT");
         await Role(db, manager.Id, "SPORTS_COURT_MANAGER"); await Role(db, admin.Id, "ADMIN"); await db.SaveChangesAsync();
-        await UniversityWorkflows.AddFutsalCards(db, owner, booking.Id, group.Take(6).Select(p => p.Registration));
+        await UniversityWorkflows.AddFutsalCards(db, owner, booking.Id, group.Take(6).Select(p => p.Registration.Replace('-', ' ')));
         await db.SaveChangesAsync();
         Assert.Equal(7, await db.BookingCards.CountAsync(c => c.BookingId == booking.Id));
+        var secondBooking = new Booking { Owner = group[0], Venue = booking.Venue, SportId = 1, Status = "Pending",
+            Start = booking.Start.AddDays(1), End = booking.End.AddDays(1) };
+        db.Add(secondBooking); await db.SaveChangesAsync();
+        await Assert.ThrowsAsync<Refused>(() => UniversityWorkflows.AddFutsalCards(db, group[0], secondBooking.Id, []));
         await Assert.ThrowsAsync<Refused>(() => Reservations.Transition(db, booking, manager, false, "Confirmed", ""));
         await Assert.ThrowsAsync<Refused>(() => Reservations.Transition(db, booking, admin, true, "Confirmed", ""));
         await UniversityWorkflows.AddFutsalCards(db, owner, booking.Id, group.Select(p => p.Registration));
@@ -48,6 +52,52 @@ public sealed class SportsOfficeWorkflowTests(ValidationDatabase database) : ICl
             await UniversityWorkflows.VerifyCard(db, manager, card.Id, true);
         await Reservations.Transition(db, booking, manager, false, "Confirmed", "");
         Assert.Equal("Confirmed", booking.Status);
+        await tx.RollbackAsync();
+    }
+
+    [Fact]
+    public async Task ManagerCannotVerifyCardAfterStudentChangesUniversityIdentity()
+    {
+        await using var db = database.Open();
+        await using var tx = await db.Gate();
+        var owner = new Player { Id = "stale-card-owner", Registration = "AU12345" };
+        var manager = new Player { Id = "stale-card-manager" };
+        db.AddRange(owner, manager);
+        var booking = new Booking { Owner = owner, Venue = new Venue { Name = "Stale card court", SportId = 1 }, SportId = 1,
+            Status = "Pending", Start = DateTime.UtcNow.AddDays(1), End = DateTime.UtcNow.AddDays(1).AddHours(1) };
+        db.Add(booking); await db.SaveChangesAsync();
+        await Role(db, owner.Id, "STUDENT"); await Role(db, manager.Id, "SPORTS_COURT_MANAGER");
+        var card = new BookingCard { BookingId = booking.Id, StudentId = owner.Id, CardNumber = owner.Registration };
+        db.BookingCards.Add(card); await db.SaveChangesAsync();
+        owner.Registration = "AU54321"; await db.SaveChangesAsync();
+        await Assert.ThrowsAsync<Refused>(() => UniversityWorkflows.VerifyCard(db, manager, card.Id, true));
+        Assert.False(card.Verified);
+        await tx.RollbackAsync();
+    }
+
+    [Fact]
+    public async Task StudentCardChangeIsUniqueAndBlockedByActiveSportsRecords()
+    {
+        await using var db = database.Open();
+        await using var tx = await db.Gate();
+        var owner = new Player { Id = "card-change-owner", Registration = "CARDONE" };
+        var other = new Player { Id = "card-change-other", Registration = "CARDTWO" };
+        db.AddRange(owner, other); await db.SaveChangesAsync();
+        await Role(db, owner.Id, "STUDENT"); await Role(db, other.Id, "STUDENT"); await db.SaveChangesAsync();
+        var booking = new Booking { Owner = owner, Venue = new Venue { Name = "Card hold", SportId = 1 }, SportId = 1,
+            Status = "Pending", Start = DateTime.UtcNow.AddDays(1), End = DateTime.UtcNow.AddDays(1).AddHours(1) };
+        db.Add(booking); await db.SaveChangesAsync();
+        db.BookingCards.Add(new BookingCard { BookingId = booking.Id, StudentId = owner.Id, CardNumber = owner.Registration });
+        await db.SaveChangesAsync();
+        await Assert.ThrowsAsync<Refused>(() => UniversityWorkflows.UpdateStudentCard(db, owner, "CARD THREE"));
+        booking.Status = "Rejected"; await db.SaveChangesAsync();
+        var issue = new BasketballIssue { StudentId = owner.Id, CardNumber = owner.Registration, Status = "Requested" };
+        db.BasketballIssues.Add(issue); await db.SaveChangesAsync();
+        await Assert.ThrowsAsync<Refused>(() => UniversityWorkflows.UpdateStudentCard(db, owner, "CARD THREE"));
+        issue.Status = "Returned"; await db.SaveChangesAsync();
+        await Assert.ThrowsAsync<Refused>(() => UniversityWorkflows.UpdateStudentCard(db, owner, "card-two"));
+        await UniversityWorkflows.UpdateStudentCard(db, owner, " card-three ");
+        Assert.Equal("CARDTHREE", owner.Registration);
         await tx.RollbackAsync();
     }
 
@@ -89,7 +139,7 @@ public sealed class SportsOfficeWorkflowTests(ValidationDatabase database) : ICl
         db.AddRange(owner, manager);
         var booking = new Booking { Owner = owner, Venue = new Venue { Name = "Single sport " + sportId, SportId = sportId }, SportId = sportId, Status = "Pending", Start = DateTime.UtcNow.AddDays(1), End = DateTime.UtcNow.AddDays(1).AddHours(1) };
         db.Add(booking); await db.SaveChangesAsync();
-        await Role(db, manager.Id, "SPORTS_COURT_MANAGER");
+        await Role(db, owner.Id, "STUDENT"); await Role(db, manager.Id, "SPORTS_COURT_MANAGER");
         var card = new BookingCard { BookingId = booking.Id, StudentId = owner.Id, CardNumber = owner.Registration };
         db.BookingCards.Add(card); await db.SaveChangesAsync();
         await Assert.ThrowsAsync<Refused>(() => Reservations.Transition(db, booking, manager, false, "Confirmed", ""));

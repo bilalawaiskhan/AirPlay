@@ -3,6 +3,20 @@ using Xunit;
 
 public class ValidationTests
 {
+    [Theory]
+    [InlineData(" au-123 45 ", "AU12345")]
+    [InlineData("12.345/AB", "12345AB")]
+    [InlineData("", "")]
+    public void UniversityCardNumbersHaveOneCanonicalForm(string value, string expected) =>
+        Assert.Equal(expected, Validation.CardNumber(value));
+
+    [Fact]
+    public void UniversityCardNumberRejectsPunctuationOnlyAndExcessiveLength()
+    {
+        Assert.Throws<Refused>(() => Validation.CardNumber("---"));
+        Assert.Throws<Refused>(() => Validation.CardNumber(new string('A', 33)));
+    }
+
     static Sport Futsal => new() { Name = "Futsal", Positions = "Goalkeeper, Winger, Pivot" };
     static Player Student => new() { Name = "Ayesha", Degree = "BS", Department = "CS", Semester = 1 };
 

@@ -74,4 +74,37 @@ public class ConcurrencyTests : IClassFixture<ValidationDatabase>
         Assert.Equal(4, await db.Notices.CountAsync(n => n.Body == "Invitation or waitlist offer expired."));
         Assert.Equal(4, await db.Notices.Where(n => n.Body == "Invitation or waitlist offer expired.").Select(n => n.PlayerId).Distinct().CountAsync());
     }
+
+    [Fact]
+    public async Task OnlyOneConcurrentBasketballIssueCanConsumeTheLastItem()
+    {
+        await using var db = database.Open();
+        var students = new[]
+        {
+            new Player { Id = "basket-race-1", Registration = "BRACE1" },
+            new Player { Id = "basket-race-2", Registration = "BRACE2" }
+        };
+        var manager = new Player { Id = "basket-race-manager" };
+        db.AddRange(students); db.Add(manager);
+        var studentRole = await db.Roles.SingleAsync(r => r.Name == "STUDENT");
+        var managerRole = await db.Roles.SingleAsync(r => r.Name == "SPORTS_COURT_MANAGER");
+        db.UserRoles.AddRange(students.Select(p => new Microsoft.AspNetCore.Identity.IdentityUserRole<string> { UserId = p.Id, RoleId = studentRole.Id }));
+        db.UserRoles.Add(new Microsoft.AspNetCore.Identity.IdentityUserRole<string> { UserId = manager.Id, RoleId = managerRole.Id });
+        var stock = await db.BasketballInventory.SingleAsync(i => i.Item == "Basketball");
+        stock.Total = stock.Available = 1;
+        db.BasketballIssues.AddRange(students.Select(p => new BasketballIssue
+        {
+            StudentId = p.Id, CardNumber = p.Registration, CardVerified = true, RegisterSigned = true, Status = "Requested"
+        }));
+        await db.SaveChangesAsync();
+        var ids = await db.BasketballIssues.OrderBy(i => i.Id).Select(i => i.Id).ToArrayAsync();
+        var issued = await Race(ids.Length, async (ctx, index) =>
+        {
+            var actor = await ctx.Users.SingleAsync(p => p.Id == manager.Id);
+            await UniversityWorkflows.IssueBasketball(ctx, actor, ids[index]);
+        });
+        Assert.Equal(1, issued);
+        Assert.Equal(0, await db.BasketballInventory.Where(i => i.Item == "Basketball").Select(i => i.Available).SingleAsync());
+        Assert.Equal(1, await db.BasketballIssues.CountAsync(i => i.Status == "Issued"));
+    }
 }

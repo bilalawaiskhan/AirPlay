@@ -93,7 +93,7 @@ var results=SearchVenues().Where(v=>courtFilter==0||v.Id==courtFilter).Select(v=
 @if(page=="Profile"){
 <section><h2>@me.Email</h2><p>Registration @me.Registration · Joined @Local(me.Created).ToShortDateString()</p>
 <div class="profile-form"><label>Name<input type="text" @bind="draft.Name"/></label>
-<label>University card number<input type="text" maxlength="450" @bind="draft.Registration"/></label>
+<label>University card number<input type="text" maxlength="64" @bind="draft.Registration"/></label>
 <label>Department<input type="text" @bind="draft.Department"/></label>
 <label>Degree<input type="text" @bind="draft.Degree"/></label>
 <label>Semester<input type="number" min="1" max="16" @bind="draft.Semester"/></label>

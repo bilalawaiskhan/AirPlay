@@ -17,6 +17,8 @@ The Phase 12 Release build passed with zero warnings and zero errors. The local 
 | Phase 12 authorization | Missing and expired claims, changed security stamps, revoked administrator access, private chat reports after removal, hidden messages and cancelled bookings |
 | Phase 12 contention | One winner among six booking contenders, one remaining match place among five invitation acceptances and four unique expiry notices after three concurrent worker ticks |
 | Phase 12 seeded Edge | Public join and leave, draft retention, loss of chat access after leaving, team invitation decline, notification reads, announcement publish and withdrawal, report reset, organizer attendance changes and score entry, administrator corrections |
+| Sports Office identity integrity | Canonical card formats, malformed and overlength cards, futsal lookup despite separators, changed student card refused at manager verification, owner identity stability during active requests |
+| Equipment contention | Two concurrent manager issue actions compete for one basketball; one commits and stock remains zero |
 
 The SQL fixture in `AccuracyAcrossLocalMidnightAndMonthEnd` covers 28 February and 1 March 2026 PKT. It places one booking before the range and one at the exclusive end. The five included bookings total 300 minutes. One cancellation and one no-show leave 180 confirmed or completed minutes. A recorded one-hour closure leaves 2,820 available minutes, producing 6.38% utilization. The Completed filter retains two bookings and 120 minutes. Separate unit tests cover overlapping closures and a zero denominator.
 
@@ -29,6 +31,12 @@ The additive ScheduleIndexes migration indexes booking start and end plus non-nu
 The reminder worker now loads due match memberships in a single projection. WorkerQueryTests uses an EF command interceptor on a fresh LocalDB database. The first tick issued five reader commands for both one and twenty due matches with one joined member each. A second tick produced no duplicates. This scenario excludes announcements and pending reservation expiry. Command counts do not measure production latency. The 12-second portal refresh still reloads multiple lists and administrative reports.
 
 The browser suite caught a closure reason reused in a booking rejection. It now checks that the second action refuses a blank reason after a successful closure.
+
+## Sports Office audit follow-up
+
+University card numbers are stored in canonical uppercase alphanumeric form (formatting separators are ignored), with a 32-character limit. Futsal submissions resolve cards to exactly one active STUDENT account. Managers must re-check that account and card still match when verifying. Students cannot change their card while it is attached to a pending/confirmed booking or an open/issued basketball request. The application lock serializes equipment issue operations; the concurrent final-item test confirms exactly one issue succeeds.
+
+Latest run: Release `dotnet test -c Release -m:1` passed 147/147 (61 SQL integration, 86 unit; no skipped tests). The Sports Office Edge smoke journey passed onboarding, manager card verification, the futsal minimum and basketball issue/return. The seeded navigation/a11y Edge run checked five student destinations, twelve administrator destinations and manager authorization. EF reports no pending model changes. These checks do not prove every one of the pasted audit's 500 checklist bullets; notably real Google consent, production deployment, manual assistive technology, broad malicious-input fuzzing, account-scale performance, multi-instance contention, and exhaustive UI combinations remain untested.
 
 ## Input conventions
 Optional profile preferences use comma-separated tokens. Days use Mon through Sun. Hours use local whole hours 0–23. Match types use the four options in the specification. Scores use two nonnegative integers separated by a hyphen, en dash or colon. Administrative registration corrections accept unique numeric values up to 32 digits. The default maximum on-field roster is players per side multiplied by sides, with substitutes counted separately.

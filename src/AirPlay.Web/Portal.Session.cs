@@ -106,13 +106,13 @@ public partial class Portal
         catch (Exception e) { Log.LogError(e, "Write failed for {Action}", action); message = "Could not save. Check the details and retry."; }
         await Refresh(); busy = false;
     }
-    Task SaveProfile() => Change("Profile", id, (db, p) =>
+    Task SaveProfile() => Change("Profile", id, async (db, p) =>
     {
         Validation.Profile(draft, sports);
+        if (draft.Registration != Validation.CanonicalCard(p.Registration)) await UniversityWorkflows.UpdateStudentCard(db, p, draft.Registration);
         p.Name = draft.Name;
         p.Department = draft.Department;
         p.Degree = draft.Degree;
-        p.Registration = draft.Registration.Trim();
         p.Semester = draft.Semester;
         p.Photo = draft.Photo;
         p.Bio = draft.Bio;
@@ -123,7 +123,7 @@ public partial class Portal
         p.Skill = draft.Skill;
         p.Visible = draft.Visible;
         p.Alerts = draft.Alerts; p.EmailAlerts = draft.EmailAlerts;
-        p.Department = p.Department.Trim(); return Task.CompletedTask;
+        p.Department = p.Department.Trim();
     });
 
 
