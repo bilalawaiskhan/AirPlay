@@ -26,6 +26,7 @@ public static class Rosters
         var person = await db.Users.SingleAsync(x => x.Id == target);
         var list = await Roster(db, key, team).ToListAsync();
         var seat = list.SingleOrDefault(x => x.PlayerId == target);
+        var previous = seat?.Status ?? "None";
         bool free = team ? list.Count(x => x.Status == "Joined") < t!.MemberLimit : list.Count(x => x.Status is "Joined" or "Offered") < g!.Capacity + g.Subs;
         bool fresh = seat == null || seat.Status is "Left" or "Declined" or "Expired";
         if (fresh)
@@ -72,6 +73,8 @@ public static class Rosters
             r.Invitation = action == "Accept" ? "Accepted" : action == "Remove" ? "Withdrawn" : "Declined"; r.Responded = now;
         }
         r.Status = next; r.Updated = now; r.Expires = next == "Invited" ? now.AddHours(24) : null;
+        db.Audits.Add(new Audit { ActorId = actor.Id, Action = action == "Transfer" ? "Team captain transferred" : "Roster status changed",
+            Target = "Seat " + (r.Id == 0 ? target : "#" + r.Id), Detail = $"{previous} -> {next}" });
         db.Notify(target, title + " · " + (action == "Transfer" ? "You are captain" : next));
         if (!manager) db.Notify(owner, title + " · " + person.Name + " · " + next);
         if (!team)
@@ -87,6 +90,7 @@ public static class Rosters
         foreach (var r in seats.Where(x => x.Status == "Waiting").OrderBy(x => x.Updated).Take(available))
         {
             r.Status = "Offered"; r.Expires = DateTime.UtcNow.AddMinutes(30); db.Notify(r.PlayerId, g.Title + " · Spot offered for 30 minutes");
+            db.Audits.Add(new Audit { Action = "Roster status changed", Target = "Seat " + (r.Id == 0 ? r.PlayerId : "#" + r.Id), Detail = "Waiting -> Offered" });
         }
     }
     public static IQueryable<Seat> ChatMemberships(Store db, string user) =>

@@ -27,6 +27,7 @@ public static class UniversityWorkflows
         var activeCards = await db.BookingCards.Where(c => c.BookingId != bookingId
                 && (c.Booking.Status == "Pending" || c.Booking.Status == "Confirmed"))
             .Select(c => c.CardNumber).ToListAsync();
+        var added = 0;
         foreach (var number in numbers)
         {
             var matches = students.Where(u => Validation.CanonicalCard(u.Registration) == number).ToArray();
@@ -35,10 +36,14 @@ public static class UniversityWorkflows
             var student = matches[0];
             Require(!activeCards.Any(card => Validation.CanonicalCard(card) == number), "This university card is already committed to another active booking.");
             var existing = booking.Cards.SingleOrDefault(c => c.StudentId == student.Id);
-            if (existing == null) db.BookingCards.Add(new BookingCard { BookingId = bookingId, StudentId = student.Id, CardNumber = number });
+            if (existing == null) { db.BookingCards.Add(new BookingCard { BookingId = bookingId, StudentId = student.Id, CardNumber = number }); added++; }
             else Require(Validation.CanonicalCard(existing.CardNumber) == number, "Card details changed. Contact the Sports Office.");
         }
-        await Reservations.NotifyRole(db, "SPORTS_COURT_MANAGER", $"Futsal cards submitted for booking AP-{bookingId}");
+        if (added > 0)
+        {
+            db.Audits.Add(new Audit { ActorId = actor.Id, Action = "Futsal cards submitted", Target = "Booking #" + bookingId, Detail = $"Added {added} university cards" });
+            await Reservations.NotifyRole(db, "SPORTS_COURT_MANAGER", $"Futsal cards submitted for booking AP-{bookingId}");
+        }
     }
 
     public static async Task<bool> IsManager(Store db, string id) =>
@@ -52,9 +57,13 @@ public static class UniversityWorkflows
         await RequireRole(db, actor, "STUDENT");
         var number = Validation.CardNumber(input);
         if (number != Validation.CanonicalCard(actor.Registration))
+        {
             Require(!await db.BookingCards.AnyAsync(c => c.StudentId == actor.Id && (c.Booking.Status == "Pending" || c.Booking.Status == "Confirmed"))
                 && !await db.BasketballIssues.AnyAsync(i => i.StudentId == actor.Id && (i.Status == "Requested" || i.Status == "Issued")),
                 "Resolve active bookings and equipment requests before changing your university card.");
+            db.Audits.Add(new Audit { ActorId = actor.Id, Action = "University card changed", Target = "Player #" + actor.Id,
+                Detail = $"{Validation.CanonicalCard(actor.Registration)} -> {number}" });
+        }
         var registrations = await db.Users.Where(u => u.Id != actor.Id && u.Registration != "").Select(u => u.Registration).ToListAsync();
         Require(!registrations.Any(registration => Validation.CanonicalCard(registration) == number), "That university card number belongs to another account.");
         actor.Registration = number;
@@ -82,6 +91,7 @@ public static class UniversityWorkflows
         Require(!actor.Suspended() && await HasRole(db, actor.Id, "STUDENT") && Validation.CardNumber(actor.Registration).Length > 0, "Register your university card before requesting equipment.");
         Require(!await db.BasketballIssues.AnyAsync(i => i.StudentId == actor.Id && (i.Status == "Requested" || i.Status == "Issued")), "You already have an open basketball request.");
         db.BasketballIssues.Add(new BasketballIssue { StudentId = actor.Id, CardNumber = Validation.CardNumber(actor.Registration), Status = "Requested" });
+        db.Audits.Add(new Audit { ActorId = actor.Id, Action = "Basketball requested", Target = "Basketball equipment", Detail = actor.Registration });
         await Reservations.NotifyRole(db, "SPORTS_COURT_MANAGER", $"Basketball equipment requested by {actor.Name}");
     }
 

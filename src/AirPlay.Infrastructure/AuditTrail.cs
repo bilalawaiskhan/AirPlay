@@ -35,7 +35,7 @@ public static class AuditTrail
     {
         Rules.Require(!actor.Suspended() && await PostMatch.IsAdmin(db, actor.Id) && offset >= 0);
         return await db.Audits.AsNoTracking().Include(a => a.Actor)
-            .Where(a => term == "" || a.Action.Contains(term) || a.Actor.Name.Contains(term) || a.Target.Contains(term))
+            .Where(a => term == "" || a.Action.Contains(term) || a.Actor != null && a.Actor.Name.Contains(term) || a.Target.Contains(term))
             .OrderByDescending(a => a.Id).Skip(offset).Take(51).ToListAsync();
     }
 }

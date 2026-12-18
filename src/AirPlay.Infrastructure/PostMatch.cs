@@ -34,6 +34,7 @@ public static class PostMatch
         game.Result = score.Trim();
         game.ResultNotes = notes.Trim();
         game.Updated = DateTime.UtcNow;
+        db.Audits.Add(new Audit { ActorId = actor.Id, Action = "Match result recorded", Target = "Game #" + game.Id, Detail = game.Result });
     }
 
     public static async Task Mark(Store db, Player actor, int key, string status)
@@ -45,6 +46,7 @@ public static class PostMatch
         await Authorize(db, actor, seat.Game!);
         var value = status == "Unrecorded" ? "" : status;
         Require(value != seat.Attendance, "Attendance is unchanged.");
+        db.Audits.Add(new Audit { ActorId = actor.Id, Action = "Attendance changed", Target = "Seat #" + seat.Id, Detail = $"{(seat.Attendance == "" ? "Unrecorded" : seat.Attendance)} -> {status}" });
         seat.Attendance = value;
         db.Notify(seat.PlayerId, $"Attendance for {seat.Game!.Title} · {status}");
     }

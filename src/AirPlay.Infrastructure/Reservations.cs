@@ -11,7 +11,8 @@ public static class Reservations
         var recipients = await (from m in db.UserRoles join r in db.Roles on m.RoleId equals r.Id
                                 where r.Name == role select m.UserId).ToListAsync();
         foreach (var recipient in recipients)
-            if (!db.Notices.Local.Any(n => n.PlayerId == recipient && n.Body == text))
+            if (!db.Notices.Local.Any(n => n.PlayerId == recipient && n.Body == text)
+                && !await db.Notices.AnyAsync(n => n.PlayerId == recipient && n.Body == text))
                 db.Notify(recipient, text);
     }
     public static async Task<bool> Busy(Store db, string user, DateTime start, DateTime end, int except = 0) =>
@@ -89,6 +90,9 @@ public static class Reservations
         db.Notify(owner.Id, $"{v.Name} · {Local(start):g} · {b.Status}");
         if (old == null)
         {
+            await db.SaveChangesAsync();
+            db.Audits.Add(new Audit { ActorId = owner.Id, Action = "Booking requested", Target = "Booking #" + b.Id,
+                Detail = $"Pending · {v.Sport.Name} · {v.Name} · {Local(start):g}" });
             var notice = $"Booking request AP-{b.Id} · {v.Sport.Name} · {v.Name}";
             await NotifyRole(db, "SPORTS_COURT_MANAGER", notice);
             await NotifyRole(db, "ADMIN", notice);
@@ -107,12 +111,24 @@ public static class Reservations
         {
             Require(manager && b.Status == "Pending" && actor.Id != b.OwnerId && b.Start > now,
                 "Only an authorized Sports Court Manager can decide pending requests.");
-            var cards = await db.BookingCards.Where(c => c.BookingId == b.Id).ToListAsync();
+            var cards = await db.BookingCards.Include(c => c.Student).Where(c => c.BookingId == b.Id).ToListAsync();
             var sportName = await db.Sports.Where(s => s.Id == b.SportId).Select(s => s.Name).SingleAsync();
             var futsal = sportName.Equals("Futsal", StringComparison.OrdinalIgnoreCase);
-            Require(futsal ? cards.Select(c => c.CardNumber).Distinct().Count() >= 8 : cards.Count >= 1,
+            var cardStudents = cards.Select(c => c.StudentId).ToHashSet(StringComparer.Ordinal);
+            var validStudents = await (from membership in db.UserRoles
+                                       join role in db.Roles on membership.RoleId equals role.Id
+                                       where role.Name == "STUDENT" && cardStudents.Contains(membership.UserId)
+                                       select membership.UserId).Distinct().ToListAsync();
+            var cardNumbers = cards.Select(c => Validation.CardNumber(c.CardNumber)).ToArray();
+            var identitiesCurrent = cards.All(c => !c.Student.Suspended() && Validation.CardNumber(c.Student.Registration) == Validation.CanonicalCard(c.CardNumber));
+            var allStudentsValid = cards.All(c => validStudents.Contains(c.StudentId, StringComparer.Ordinal));
+            Require(futsal
+                    ? cards.Count >= 8 && cardStudents.Count == cards.Count && cardNumbers.All(x => x.Length > 0)
+                        && cardNumbers.Distinct(StringComparer.Ordinal).Count() == cards.Count && cardStudents.Contains(b.OwnerId)
+                    : cards.Count == 1 && cards[0].StudentId == b.OwnerId,
                 futsal ? "At least eight distinct university cards are required." : "A university card is required.");
-            Require(cards.All(c => c.Verified), "The manager must verify every submitted university card before deciding.");
+            Require(cards.All(c => c.Verified) && identitiesCurrent && allStudentsValid,
+                "The manager must verify every current, active student card before deciding.");
         }
         Require(status switch
         {
@@ -122,18 +138,22 @@ public static class Reservations
             _ => false
         }, "Invalid transition or cancellation deadline passed.");
         Require(status != "Rejected" || !string.IsNullOrWhiteSpace(reason), "Enter a reason.");
+        var previous = b.Status;
         b.Status = status; b.Reason = reason; b.Reviewer = actor.Id; b.Updated = now;
+        db.Audits.Add(new Audit { ActorId = actor.Id, Action = "Booking status changed", Target = "Booking #" + b.Id,
+            Detail = $"{previous} -> {status}" + (reason.Trim() == "" ? "" : " · " + reason.Trim()) });
         db.Notify(b.OwnerId, $"AP-{b.Id} · {status} {reason}");
-        if (status is "Cancelled" or "Rejected" or "No-show") await CancelGame(db, b.Id);
+        if (status is "Cancelled" or "Rejected" or "No-show") await CancelGame(db, b.Id, actor);
     }
-    public static async Task CancelGame(Store db, int booking)
+    public static async Task CancelGame(Store db, int booking, Player? actor = null)
     {
         var g = await db.Games.SingleOrDefaultAsync(g => g.BookingId == booking);
         if (g == null) return;
         g.Cancelled = true;
-        foreach (var r in await db.Seats.Where(r => r.GameId == g.Id).ToListAsync())
+        foreach (var r in await db.Seats.Where(r => r.GameId == g.Id && (r.Status == "Joined" || r.Status == "Invited" || r.Status == "Requested" || r.Status == "Waiting" || r.Status == "Offered")).ToListAsync())
         {
             db.Notify(r.PlayerId, g.Title + " cancelled"); if (r.Status == "Invited") { r.Invitation = "Cancelled"; r.Responded = DateTime.UtcNow; }
+            db.Audits.Add(new Audit { ActorId = actor?.Id, Action = "Roster status changed", Target = "Seat #" + r.Id, Detail = $"{r.Status} -> Cancelled" });
             r.Status = "Cancelled";
         }
     }

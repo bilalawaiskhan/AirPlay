@@ -448,7 +448,7 @@ else{<button @onclick='()=>Rate(a.Key,"Helpful")'>Helpful</button>}
 @if(audits.Count>50){<button @onclick="()=>AuditPage(auditOffset+50)">Older changes</button>}
 @if(audits.Count==0){<p>No matching changes.</p>}
 @foreach(var x in audits.Take(50)){
-<section><small>#@x.Id · @Local(x.Created).ToString("dd MMM yyyy HH:mm:ss") PKT · @x.Actor.Name</small><h3>@x.Action · @x.Target</h3><p>@x.Detail</p></section>}}
+<section><small>#@x.Id · @Local(x.Created).ToString("dd MMM yyyy HH:mm:ss") PKT · @(x.Actor?.Name ?? "System")</small><h3>@x.Action · @x.Target</h3><p>@x.Detail</p></section>}}
 
 @if(admin&&page is "Reports" or "Dashboard"){
 <h2>Facility usage</h2>

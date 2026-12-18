@@ -94,7 +94,7 @@ public partial class Portal
     Task Close(Group group) => Change("Close", group.Title, async (db, p) =>
     {
         if (group.IsTeam) { var t = await db.Teams.SingleAsync(t => t.Id == group.Key); Require(admin || t.CaptainId == id); t.Archived = true; }
-        else { var g = await db.Games.Include(x => x.Booking).SingleAsync(g => g.Id == group.Key); Require((admin || g.Booking.OwnerId == id) && g.Booking.Start > Now); await Reservations.CancelGame(db, g.BookingId); }
+        else { var g = await db.Games.Include(x => x.Booking).SingleAsync(g => g.Id == group.Key); Require((admin || g.Booking.OwnerId == id) && g.Booking.Start > Now); await Reservations.CancelGame(db, g.BookingId, p); }
     });
     async Task OpenChat(int key) { chat = chat == key ? 0 : key; chatLimit = 50; posts = []; await Refresh(); }
     async Task Send(int key)

@@ -8,12 +8,26 @@ public static class Scheduled
         var now = DateTime.UtcNow;
         foreach (var b in await db.Bookings.Include(b => b.Owner).Where(b => b.Status == "Pending" && (b.Start <= now || b.Created <= now.AddHours(-24)) || b.Status == "Confirmed" && (b.End <= now.AddHours(-24) || !b.Reminded && b.Start <= now.AddHours(1))).ToListAsync())
         {
-            if (b.Status == "Pending") { b.Status = "Expired"; db.Notify(b.OwnerId, $"AP-{b.Id} expired"); await Reservations.CancelGame(db, b.Id); }
-            else if (b.End <= now.AddHours(-24)) b.Status = "Completed";
+            if (b.Status == "Pending")
+            {
+                b.Status = "Expired"; db.Audits.Add(new Audit { Action = "Booking status changed", Target = "Booking #" + b.Id, Detail = "Pending -> Expired" });
+                db.Notify(b.OwnerId, $"AP-{b.Id} expired"); await Reservations.CancelGame(db, b.Id);
+            }
+            else if (b.End <= now.AddHours(-24))
+            {
+                b.Status = "Completed"; db.Audits.Add(new Audit { Action = "Booking status changed", Target = "Booking #" + b.Id, Detail = "Confirmed -> Completed" });
+            }
             else { b.Reminded = true; if (b.Start > now && b.Owner.Alerts) db.Notify(b.OwnerId, $"AP-{b.Id} starts within an hour."); }
         }
         var expired = await db.Seats.Where(s => (s.Status == "Invited" || s.Status == "Offered") && (s.Expires <= now || s.GameId != null && s.Game!.Booking.Start <= now)).ToListAsync();
-        foreach (var r in expired) { if (r.Status == "Invited") { r.Invitation = "Expired"; r.Responded = now; } r.Status = "Expired"; db.Notify(r.PlayerId, "Invitation or waitlist offer expired."); }
+        foreach (var r in expired)
+        {
+            var previous = r.Status;
+            if (r.Status == "Invited") { r.Invitation = "Expired"; r.Responded = now; }
+            r.Status = "Expired";
+            db.Audits.Add(new Audit { Action = "Roster status changed", Target = "Seat #" + r.Id, Detail = $"{previous} -> Expired" });
+            db.Notify(r.PlayerId, "Invitation or waitlist offer expired.");
+        }
         var keys = expired.Select(s => s.GameId).ToArray();
         var due = await db.Games.Include(g => g.Booking).Where(g => !g.Cancelled && g.Booking.Status == "Confirmed"
             && g.Booking.Start > now && (keys.Contains(g.Id) || !g.Reminded && g.Booking.Start <= now.AddHours(1))).ToListAsync();
