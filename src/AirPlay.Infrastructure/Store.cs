@@ -55,14 +55,25 @@ public class Store(DbContextOptions<Store> options) : IdentityDbContext<Player>(
         model.Entity<BookingCard>().HasIndex(x => new { x.BookingId, x.StudentId }).IsUnique();
         model.Entity<BookingCard>().HasIndex(x => x.CardNumber);
         model.Entity<BasketballIssue>().HasIndex(x => new { x.StudentId, x.Status });
+        model.Entity<BasketballIssue>().HasIndex(x => x.StudentId).IsUnique().HasFilter("[Status] IN ('Requested','Issued')");
         model.Entity<BasketballInventory>().HasIndex(x => x.Item).IsUnique();
         model.Entity<BasketballInventory>().ToTable(t => t.HasCheckConstraint("ValidBasketballStock", "[Total] >= 0 AND [Available] >= 0 AND [Available] <= [Total]"));
         model.Entity<BasketballIssue>().ToTable(t => t.HasCheckConstraint("ValidBasketballIssueStatus", "[Status] IN ('Requested','Issued','Returned')"));
+        model.Entity<Venue>().ToTable(t => t.HasCheckConstraint("ValidVenueStatus", "[Status] IN ('Available','Temporarily unavailable','Under maintenance','Closed','Inactive')"));
+        model.Entity<Ticket>().ToTable(t => t.HasCheckConstraint("ValidTicketStatus", "[Status] IN ('Open','In review','Resolved','Dismissed')"));
         model.Entity<Seat>().HasIndex(x => x.Expires).HasFilter("[Expires] IS NOT NULL");
-        model.Entity<Booking>().ToTable(t => t.HasCheckConstraint("ValidInterval", "[End]>[Start]"));
+        model.Entity<Booking>().ToTable(t =>
+        {
+            t.HasCheckConstraint("ValidInterval", "[End]>[Start]");
+            t.HasCheckConstraint("ValidBookingStatus", "[Status] IN ('Pending','Confirmed','Rejected','Cancelled','Completed','No-show','Expired')");
+        });
         model.Entity<Seat>().HasIndex(x => new { x.PlayerId, x.GameId }).IsUnique();
         model.Entity<Seat>().HasIndex(x => new { x.PlayerId, x.TeamId }).IsUnique();
-        model.Entity<Seat>().ToTable(t => t.HasCheckConstraint("SingleRoster", "([TeamId] IS NULL AND [GameId] IS NOT NULL) OR ([GameId] IS NULL AND [TeamId] IS NOT NULL)"));
+        model.Entity<Seat>().ToTable(t =>
+        {
+            t.HasCheckConstraint("SingleRoster", "([TeamId] IS NULL AND [GameId] IS NOT NULL) OR ([GameId] IS NULL AND [TeamId] IS NOT NULL)");
+            t.HasCheckConstraint("ValidSeatStatus", "[Status] IN ('Joined','Invited','Requested','Waiting','Offered','Declined','Left','Cancelled','Expired')");
+        });
         model.Entity<Notice>().HasIndex(x => new { x.PlayerId, x.Created });
         model.Entity<Sport>().HasData(new Sport { Id = 1, Name = "Futsal", Icon = "⚽", Positions = "Goalkeeper, Defender, Winger, Pivot, Universal", Created = default, Updated = default });
         model.Entity<Sport>().HasData(

@@ -257,8 +257,8 @@ public class Audit
     public int Id { get; set; }
     public DateTime Created { get; set; } = DateTime.UtcNow;
     public DateTime Updated { get; set; } = DateTime.UtcNow;
-    public string ActorId { get; set; } = "";
-    public Player Actor { get; set; } = null!;
+    public string? ActorId { get; set; }
+    public Player? Actor { get; set; }
     public string Action { get; set; } = "";
     public string Target { get; set; } = "";
     public string Detail { get; set; } = "";

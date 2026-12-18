@@ -35,7 +35,6 @@ namespace AirPlay.Infrastructure.Migrations
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("ActorId")
-                        .IsRequired()
                         .HasColumnType("nvarchar(450)");
 
                     b.Property<DateTime>("Created")
@@ -130,6 +129,10 @@ namespace AirPlay.Infrastructure.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("StudentId")
+                        .IsUnique()
+                        .HasFilter("[Status] IN ('Requested','Issued')");
+
                     b.HasIndex("StudentId", "Status");
 
                     b.ToTable("BasketballIssues", t =>
@@ -209,6 +212,8 @@ namespace AirPlay.Infrastructure.Migrations
 
                     b.ToTable("Bookings", t =>
                         {
+                            t.HasCheckConstraint("ValidBookingStatus", "[Status] IN ('Pending','Confirmed','Rejected','Cancelled','Completed','No-show','Expired')");
+
                             t.HasCheckConstraint("ValidInterval", "[End]>[Start]");
                         });
                 });
@@ -743,6 +748,8 @@ namespace AirPlay.Infrastructure.Migrations
                     b.ToTable("Seats", t =>
                         {
                             t.HasCheckConstraint("SingleRoster", "([TeamId] IS NULL AND [GameId] IS NOT NULL) OR ([GameId] IS NULL AND [TeamId] IS NOT NULL)");
+
+                            t.HasCheckConstraint("ValidSeatStatus", "[Status] IN ('Joined','Invited','Requested','Waiting','Offered','Declined','Left','Cancelled','Expired')");
                         });
                 });
 
@@ -979,7 +986,10 @@ namespace AirPlay.Infrastructure.Migrations
 
                     b.HasIndex("AuthorId");
 
-                    b.ToTable("Tickets");
+                    b.ToTable("Tickets", t =>
+                        {
+                            t.HasCheckConstraint("ValidTicketStatus", "[Status] IN ('Open','In review','Resolved','Dismissed')");
+                        });
                 });
 
             modelBuilder.Entity("AirPlay.Venue", b =>
@@ -1061,7 +1071,10 @@ namespace AirPlay.Infrastructure.Migrations
 
                     b.HasIndex("SportId");
 
-                    b.ToTable("Venues");
+                    b.ToTable("Venues", t =>
+                        {
+                            t.HasCheckConstraint("ValidVenueStatus", "[Status] IN ('Available','Temporarily unavailable','Under maintenance','Closed','Inactive')");
+                        });
                 });
 
             modelBuilder.Entity("AirPlay.Weights", b =>
@@ -1253,8 +1266,7 @@ namespace AirPlay.Infrastructure.Migrations
                     b.HasOne("AirPlay.Player", "Actor")
                         .WithMany()
                         .HasForeignKey("ActorId")
-                        .OnDelete(DeleteBehavior.NoAction)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.NoAction);
 
                     b.Navigation("Actor");
                 });
