@@ -53,7 +53,7 @@ const assert=require('node:assert/strict');
 
   const manager=await open('Player2');
   await click(manager,'Bookings');
-  const booking=manager.locator('article').filter({hasText:'AU-TEST-001'}).first();
+  const booking=manager.locator('article').filter({hasText:'AUTEST001'}).first();
   await booking.waitFor();
   await booking.getByRole('button',{name:'Verify card'}).click(); await saved(manager);
   await booking.getByRole('button',{name:'Approve'}).click();
@@ -62,7 +62,7 @@ const assert=require('node:assert/strict');
   await click(manager,'Verify university card'); await saved(manager);
   await click(manager,'Record register signature'); await saved(manager);
   await click(manager,'Issue basketball'); await saved(manager);
-  const issue=manager.locator('article').filter({hasText:'AU-TEST-001'}).first();
+  const issue=manager.locator('article').filter({hasText:'AUTEST001'}).first();
   await issue.getByRole('button',{name:'Record return'}).waitFor();
   await issue.getByRole('button',{name:'Record return'}).click(); await saved(manager);
   await issue.getByText('Returned',{exact:false}).waitFor();
