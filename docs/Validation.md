@@ -40,6 +40,8 @@ University card numbers are stored in canonical uppercase alphanumeric form (for
 
 Latest run: Release `dotnet test -c Release -m:1` passed 149/149 (63 SQL integration, 86 unit; no skipped tests). The Sports Office Edge smoke journey passed onboarding, manager card verification, the futsal minimum and basketball issue/return. The seeded navigation/a11y Edge run checked five student destinations, twelve administrator destinations and manager authorization. EF reports no pending model changes. These checks do not prove every one of the pasted audit's 500 checklist bullets; notably real Google consent, production deployment, manual assistive technology, broad malicious-input fuzzing, account-scale performance, multi-instance contention, and exhaustive UI combinations remain untested.
 
+The isolated `scripts/VerifyDelivery.ps1` run also passed: Release build (zero warnings/errors), all 149 tests, idempotent SQL applied twice to a new LocalDB database, EF update, publish file scan, Production `/health` and `/login`, and `/demo` denied with Development flags set. SQL Server emitted maximum-key-length warnings for ASP.NET Identity keys and the basketball issue index. This verifier database is retained; AirPlayAU was not touched.
+
 ## Input conventions
 Optional profile preferences use comma-separated tokens. Days use Mon through Sun. Hours use local whole hours 0–23. Match types use the four options in the specification. Scores use two nonnegative integers separated by a hyphen, en dash or colon. Administrative registration corrections accept unique numeric values up to 32 digits. The default maximum on-field roster is players per side multiplied by sides, with substitutes counted separately.
 
