@@ -539,6 +539,17 @@ public sealed class ValidationSqlTests(ValidationDatabase database) : IClassFixt
     });
 
     [Fact]
+    public Task TransitionIgnoresForgedAdminFlag() => Scenario(async (db, b) =>
+    {
+        b.Status = "Confirmed";
+        b.Start = DateTime.UtcNow.AddHours(-2);
+        b.End = b.Start.AddHours(1);
+        await db.SaveChangesAsync();
+        await Assert.ThrowsAsync<Refused>(() => Reservations.Transition(db, b, admin, true, "No-show", ""));
+        Assert.Equal("Confirmed", b.Status);
+    });
+
+    [Fact]
     public Task ApprovalRequiresCurrentHoldAndReasonForRejection() => Scenario(async (db, b) =>
     {
         var managerRole = await db.Roles.SingleAsync(r => r.Name == "SPORTS_COURT_MANAGER");

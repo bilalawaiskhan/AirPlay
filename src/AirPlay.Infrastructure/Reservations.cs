@@ -97,6 +97,7 @@ public static class Reservations
     public static async Task Transition(Store db, Booking b, Player actor, bool admin, string status, string reason)
     {
         var now = DateTime.UtcNow;
+        admin = await UniversityWorkflows.HasRole(db, actor.Id, "ADMIN");
         var manager = await UniversityWorkflows.IsManager(db, actor.Id);
         Require(!actor.Suspended() && b.Active() && (admin || manager || b.OwnerId == actor.Id));
         Require(b.Status != "Pending" || b.Created > now.AddHours(-24), "This booking request expired.");
