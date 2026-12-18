@@ -82,7 +82,10 @@ namespace AirPlay.Infrastructure.Migrations
                     b.HasIndex("Item")
                         .IsUnique();
 
-                    b.ToTable("BasketballInventory");
+                    b.ToTable("BasketballInventory", t =>
+                        {
+                            t.HasCheckConstraint("ValidBasketballStock", "[Total] >= 0 AND [Available] >= 0 AND [Available] <= [Total]");
+                        });
                 });
 
             modelBuilder.Entity("AirPlay.BasketballIssue", b =>
@@ -129,7 +132,10 @@ namespace AirPlay.Infrastructure.Migrations
 
                     b.HasIndex("StudentId", "Status");
 
-                    b.ToTable("BasketballIssues");
+                    b.ToTable("BasketballIssues", t =>
+                        {
+                            t.HasCheckConstraint("ValidBasketballIssueStatus", "[Status] IN ('Requested','Issued','Returned')");
+                        });
                 });
 
             modelBuilder.Entity("AirPlay.Booking", b =>

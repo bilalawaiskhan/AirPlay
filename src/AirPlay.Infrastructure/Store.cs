@@ -56,6 +56,8 @@ public class Store(DbContextOptions<Store> options) : IdentityDbContext<Player>(
         model.Entity<BookingCard>().HasIndex(x => x.CardNumber);
         model.Entity<BasketballIssue>().HasIndex(x => new { x.StudentId, x.Status });
         model.Entity<BasketballInventory>().HasIndex(x => x.Item).IsUnique();
+        model.Entity<BasketballInventory>().ToTable(t => t.HasCheckConstraint("ValidBasketballStock", "[Total] >= 0 AND [Available] >= 0 AND [Available] <= [Total]"));
+        model.Entity<BasketballIssue>().ToTable(t => t.HasCheckConstraint("ValidBasketballIssueStatus", "[Status] IN ('Requested','Issued','Returned')"));
         model.Entity<Seat>().HasIndex(x => x.Expires).HasFilter("[Expires] IS NOT NULL");
         model.Entity<Booking>().ToTable(t => t.HasCheckConstraint("ValidInterval", "[End]>[Start]"));
         model.Entity<Seat>().HasIndex(x => new { x.PlayerId, x.GameId }).IsUnique();

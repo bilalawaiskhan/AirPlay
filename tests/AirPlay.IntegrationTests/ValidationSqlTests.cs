@@ -550,6 +550,17 @@ public sealed class ValidationSqlTests(ValidationDatabase database) : IClassFixt
     });
 
     [Fact]
+    public Task DatabaseConstraintsRejectInvalidBasketballStockAndStatus() => Scenario(async (db, b) =>
+    {
+        var stock = await db.BasketballInventory.SingleAsync(i => i.Item == "Basketball");
+        stock.Total = 0; stock.Available = 1;
+        await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+        await db.Entry(stock).ReloadAsync();
+        db.BasketballIssues.Add(new BasketballIssue { StudentId = owner.Id, CardNumber = owner.Registration, Status = "Lost" });
+        await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+    });
+
+    [Fact]
     public Task ApprovalRequiresCurrentHoldAndReasonForRejection() => Scenario(async (db, b) =>
     {
         var managerRole = await db.Roles.SingleAsync(r => r.Name == "SPORTS_COURT_MANAGER");
